@@ -9,6 +9,7 @@ CONDITIONAL_CONTRACT = "optimizer-correctness-v5"
 # capability booleans instead of implying conditional creation.
 EVALUATION_FIDELITY_CONTRACT = "optimizer-correctness-v6"
 SPAN_GROUNDING_CONTRACT = "optimizer-correctness-v7"
+CORRECTNESS_REPAIR_CONTRACT = "optimizer-correctness-v8"
 # Learned-step requests delimit the compiler-added instruction and stage inputs
 # in one developer message (``instruction_envelope.py``). Frozen per run and per
 # revision; ``None`` keeps the legacy request bytes. No setting creates it yet.

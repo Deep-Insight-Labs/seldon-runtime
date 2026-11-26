@@ -12,6 +12,9 @@ remaining context:
   native primitive's declared allowance must then fit unclamped. Without a
   registered estimator it makes the byte decision and refuses
   ``context_unverified``. The byte bound still prices the hold and TPM estimate.
+* ``context_measured_v3`` retains the v2 assumed tokenizer and financial output
+  bound, but GLiNER encoder extraction checks input-only context. Other protocols
+  retain v2 rules; no historical policy changes.
 
 Native primitives retain their bounded request allowance, capped to their own
 endpoint (and to the policy ceiling) when inherited from a full-request LLM call.
@@ -33,6 +36,7 @@ ENDPOINT_MAX = "endpoint_max"
 BOUNDED_8192 = "bounded_8192"
 CONTEXT_MEASURED = "context_measured_v1"
 CONTEXT_MEASURED_V2 = "context_measured_v2"
+CONTEXT_MEASURED_V3 = "context_measured_v3"
 MARKER = "seldon_output_token_policy"
 # Internal key carrying a capability run's frozen wire profile into fit and
 # admission (the request depends on the host's state form). Never sent.
@@ -46,11 +50,16 @@ ASSUMED_TOKEN_PAD = 32
 # Policies that size the output allowance themselves instead of honoring the
 # request's ``max_tokens``. Callers use this set rather than comparing to one value.
 FULL_REQUEST_POLICIES = frozenset(
-    {ENDPOINT_MAX, BOUNDED_8192, CONTEXT_MEASURED, CONTEXT_MEASURED_V2}
+    {ENDPOINT_MAX, BOUNDED_8192, CONTEXT_MEASURED, CONTEXT_MEASURED_V2, CONTEXT_MEASURED_V3}
 )
 POLICIES = frozenset({REQUEST, *FULL_REQUEST_POLICIES})
 # Policy ceiling below the endpoint maximum. ``endpoint_max`` has none.
-_CEILINGS = {BOUNDED_8192: 8192, CONTEXT_MEASURED: 8192, CONTEXT_MEASURED_V2: 8192}
+_CEILINGS = {
+    BOUNDED_8192: 8192,
+    CONTEXT_MEASURED: 8192,
+    CONTEXT_MEASURED_V2: 8192,
+    CONTEXT_MEASURED_V3: 8192,
+}
 _OUTPUT_FIELDS = frozenset({"max_tokens", "max_completion_tokens", "max_output_tokens"})
 
 
@@ -72,13 +81,13 @@ def resolve(payload, target, policy, *, body, estimator_for):
     is the registered provider token counter, or ``None``.
     """
     selected = payload.get(MARKER, policy)
-    if selected == CONTEXT_MEASURED_V2:
+    if selected in {CONTEXT_MEASURED_V2, CONTEXT_MEASURED_V3}:
         # Fit uses the assumed encoding of the provider body. The byte bound
         # returned by ``_resolve`` still prices the hold.
         return _resolve(
             payload,
             target,
-            CONTEXT_MEASURED_V2,
+            selected,
             lambda _ignored: assumed_token_count(body(payload, target)),
         )
     if selected != CONTEXT_MEASURED:
@@ -161,6 +170,14 @@ def _resolve(payload, target, policy, estimator=None):
 
     if type(output_limit) is not int or output_limit > maximum:
         raise ValueError("token_limit")
-    if output_limit < 1 or occupied + output_limit > context:
+    # GLiNER is an encoder: the returned extraction is not an autoregressive
+    # continuation in its input window. Keep output_limit for money/TPM bounds.
+    gliner_encoder = (
+        selected == CONTEXT_MEASURED_V3
+        and resolved.get("primitive", {}).get("kind") == "extract"
+        and str(getattr(target, "upstream_model_name", "")).startswith("fastino/gliner")
+    )
+    context_output = 0 if gliner_encoder else output_limit
+    if output_limit < 1 or occupied + context_output > context:
         raise ContextOverflow()
     return resolved, input_bound, output_limit

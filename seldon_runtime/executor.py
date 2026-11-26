@@ -671,6 +671,7 @@ async def execute(
     from .contract_versions import (
         CONDITIONAL_CONTRACT,
         CONTEXT_CHUNKING_CONTRACT,
+        CORRECTNESS_REPAIR_CONTRACT,
         EVALUATION_FIDELITY_CONTRACT,
         SPAN_GROUNDING_CONTRACT,
     )
@@ -678,7 +679,8 @@ async def execute(
     # v6 freezes the conditional capability separately; ``conditional=False``
     # (a v6 run created with conditional workflows off) rejects v5 plans.
     v5_allowed = contract == CONDITIONAL_CONTRACT or (
-        contract in {EVALUATION_FIDELITY_CONTRACT, SPAN_GROUNDING_CONTRACT}
+        contract
+        in {EVALUATION_FIDELITY_CONTRACT, SPAN_GROUNDING_CONTRACT, CORRECTNESS_REPAIR_CONTRACT}
         and conditional is not False
     )
     if plan.version == "function-plan-v5" and not v5_allowed:
@@ -689,6 +691,7 @@ async def execute(
         CONDITIONAL_CONTRACT,
         EVALUATION_FIDELITY_CONTRACT,
         SPAN_GROUNDING_CONTRACT,
+        CORRECTNESS_REPAIR_CONTRACT,
     }
     if plan.version == "function-plan-v4" and contract not in chunking:
         raise ValueError("plan_version_unsupported")

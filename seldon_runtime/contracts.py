@@ -535,6 +535,7 @@ class FunctionSpec(Contract):
         "bounded_8192",
         "context_measured_v1",
         "context_measured_v2",
+        "context_measured_v3",
     ] = "request"
     reference_binding: ReferenceBinding | None = None
     calls: list[RequestContract] = Field(min_length=1, max_length=3)

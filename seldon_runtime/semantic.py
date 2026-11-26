@@ -31,6 +31,7 @@ CHUNK_OPERATORS = {"merge_spans", "merge_records", "merge_labels"}
 
 
 UNALIGNED_MODES = frozenset({"fail", "drop"})
+TOKEN_BOUNDARY_UTF8_V2 = "utf8-v2"
 # Quotations the kernel cannot place. In ``drop`` mode only these omit a record;
 # every other validation error still raises.
 UNPLACEABLE = ("ungrounded_span", "ambiguous_span")
@@ -348,6 +349,11 @@ def validate_config(op, inputs, config):
     from .components import semantic_contract
 
     arity, keys = OPERATORS[op]
+    if op == "chunk_text" and isinstance(config, dict) and "token_boundary" in config:
+        # Keep historical registries and unmarked plan bytes unchanged.
+        if config["token_boundary"] != TOKEN_BOUNDARY_UTF8_V2 or config.get("unit") != "tokens":
+            raise ValueError("invalid_kernel_configuration")
+        config = {k: v for k, v in config.items() if k != "token_boundary"}
     if op == "align_spans" and isinstance(config, dict) and "context_policy" in config:
         if not isinstance(config["context_policy"], str) or config["context_policy"] not in {
             "strict",
@@ -419,10 +425,15 @@ def _char_chunk_spans(text, size, overlap):
     ]
 
 
-def _token_pieces(text):
+def _token_pieces(text, *, token_boundary=None):
     import tiktoken
 
     enc = tiktoken.get_encoding("o200k_base")
+    if token_boundary == TOKEN_BOUNDARY_UTF8_V2:
+        # A tokenizer token may contain only part of a UTF-8 character.
+        return [enc.decode_single_token_bytes(token) for token in enc.encode(text)]
+    if token_boundary is not None:
+        raise ValueError("invalid_kernel_configuration")
     pieces, cursor = [], 0
     for token in enc.encode(text):
         piece = enc.decode([token])
@@ -449,10 +460,57 @@ def _snap_end(text, start, end, floor):
     return best or end
 
 
-def _token_chunk_spans(text, size, overlap, pieces=None, limit=32):
+def _utf8_token_chunk_spans(text, size, overlap, pieces, limit):
+    """Count real tokens, cutting only where token and UTF-8 boundaries coincide."""
+    from bisect import bisect_right
+
+    import tiktoken
+
+    if not text:
+        return [(0, 0)]
+    byte_offsets, byte_count = {0: 0}, 0
+    for index, character in enumerate(text):
+        byte_count += len(character.encode())
+        byte_offsets[byte_count] = index + 1
+    boundaries, encoded_offset = [(0, 0)], 0
+    for index, piece in enumerate(pieces):
+        if not isinstance(piece, bytes):
+            raise ValueError("invalid_kernel_configuration")
+        encoded_offset += len(piece)
+        if encoded_offset in byte_offsets:
+            boundaries.append((index + 1, byte_offsets[encoded_offset]))
+    token_offsets = [token for token, _ in boundaries]
+    spans, start_index = [], 0
+    encoding = tiktoken.get_encoding("o200k_base")
+    while start_index < len(boundaries) - 1:
+        start_token, start = boundaries[start_index]
+        end_index = bisect_right(token_offsets, start_token + size) - 1
+        # A substring can tokenize differently from the full source. Verify the
+        # emitted request instead of assuming a slice retains its tokenization.
+        while end_index > start_index:
+            end_token, end = boundaries[end_index]
+            if len(encoding.encode(text[start:end])) <= size:
+                break
+            end_index -= 1
+        if end_index == start_index:
+            raise ValueError("invalid_chunk_configuration")
+        spans.append((start, end))
+        if limit is not None and len(spans) > limit:
+            raise ValueError("chunk_limit")
+        if end == len(text):
+            break
+        start_index = max(start_index + 1, bisect_right(token_offsets, end_token - overlap) - 1)
+    return spans
+
+
+def _token_chunk_spans(text, size, overlap, pieces=None, limit=32, *, token_boundary=None):
     """``pieces`` may be precomputed by callers that try many sizes on one text;
     ``limit=None`` lets context fit inspect chunk sizes beyond the kernel cap."""
-    pieces = _token_pieces(text) if pieces is None else pieces
+    pieces = _token_pieces(text, token_boundary=token_boundary) if pieces is None else pieces
+    if token_boundary == TOKEN_BOUNDARY_UTF8_V2:
+        return _utf8_token_chunk_spans(text, size, overlap, pieces, limit)
+    if token_boundary is not None:
+        raise ValueError("invalid_kernel_configuration")
     count = _chunk_count(len(pieces), size, overlap)
     if limit is not None and count > limit:
         raise ValueError("chunk_limit")
@@ -668,7 +726,7 @@ def kernel(op, args, config, diagnostics=None):
         }
     size, overlap = config.get("size", 4096), config.get("overlap", 128)
     spans = (
-        _token_chunk_spans(text, size, overlap)
+        _token_chunk_spans(text, size, overlap, token_boundary=config.get("token_boundary"))
         if config.get("unit") == "tokens"
         else _char_chunk_spans(text, size, overlap)
     )

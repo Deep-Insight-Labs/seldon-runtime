@@ -12,6 +12,7 @@ import importlib
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 
 def main(modules_file: str, plans_dir: str, goldens_file: str) -> int:
@@ -35,6 +36,31 @@ def main(modules_file: str, plans_dir: str, goldens_file: str) -> int:
     for name, golden in specs.items():
         if contracts.FunctionSpec.model_validate(golden["spec"]).digest != golden["digest"]:
             bad.append(f"spec {name}")
+    # Exercise new readers from the installed artifact, not the source checkout.
+    chunks = mods["semantic"].kernel(
+        "chunk_text",
+        ["👩🏽‍💻" * 500],
+        {"size": 1024, "overlap": 128, "unit": "tokens", "token_boundary": "utf8-v2"},
+    )
+    assert len(chunks) > 1
+    payload = {
+        "messages": [{"role": "user", "content": "Ada works at Acme."}],
+        "max_tokens": 4096,
+        "primitive": {"kind": "extract"},
+    }
+    target = SimpleNamespace(
+        upstream_model_name="fastino/gliner2.5-multi-v1",
+        max_output_tokens=4096,
+        context_length=4096,
+    )
+    _, input_bound, output_bound = mods["output_budget"].resolve(
+        payload,
+        target,
+        "context_measured_v3",
+        body=lambda value, _: value,
+        estimator_for=lambda _: None,
+    )
+    assert input_bound > 0 and output_bound == 4096
     print(f"imported {len(names)} modules; checked {len(plans)} plans, {len(specs)} specs")
     if bad:
         print("DIGEST MISMATCH: " + ", ".join(bad))

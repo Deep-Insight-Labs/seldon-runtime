@@ -113,6 +113,20 @@ Always close the runner to stop background tasks and attempt a bounded flush.
 
 ## Development
 
+The unreleased `0.1.1.dev1` readers support `optimizer-correctness-v8`.
+New `chunk_text` steps may freeze `token_boundary: "utf8-v2"` with `unit: "tokens"`;
+this counts tokenizer tokens without splitting UTF-8 characters. Steps without
+the marker keep their historical chunk boundaries. The kernel still enforces its
+32-chunk cap, and hosted plans may set a lower fan-out cap.
+
+`context_measured_v3` treats native Fastino GLiNER extraction as an encoder input
+window. Its inherited LLM output allowance still bounds financial reservations,
+response sizing and admission tokens; it no longer consumes encoder input context.
+Other native protocols retain `context_measured_v2` context rules. These policies
+are frozen identities: existing bundles and requests keep their saved behavior.
+See [the changelog](CHANGELOG.md). Upgrade readers before creating these new
+contracts; an old runtime must not serve a new marked plan or policy.
+
 ```sh
 python -m pip install -e '.[dev]'
 python -m ruff check .

@@ -1,2 +1,2 @@
-include LICENSE NOTICE README.md runtime_modules.txt
+include LICENSE NOTICE README.md CHANGELOG.md runtime_modules.txt
 recursive-include tests *.py *.json
