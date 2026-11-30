@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased — standalone compiler artifact reader, 2026-11-30
+## 0.1.1.dev1 — published 2026-11-30
+
+Published through [Runtime Publish](https://github.com/Deep-Insight-Labs/seldon-runtime/actions/runs/46391393622)
+after Linux compatibility checks, wheel/sdist verification and an installed-TestPyPI
+probe. PyPI artifact hashes match the CI build. This release does not deploy hosted
+Seldon or complete the compiler exporter.
+
+### Standalone compiler artifact reader
 
 - Add a separate `compiler-artifact-v1` reader for a bounded, inline JSON manifest
   and caller-owned asynchronous model bindings. Validate hashes, explicit semantic
@@ -13,10 +20,10 @@
   fields. Hashes establish integrity relative to a manifest, not publisher trust;
   prompts and specs remain potentially sensitive customer data.
 - This is a reader implementation awaiting integration with the compiler exporter.
-  No package has been published, no live model qualified, and no new serving
-  capability has been enabled in hosted Seldon.
+  No live model has been qualified and no new serving capability has been enabled
+  in hosted Seldon.
 
-## 0.1.1.dev1 — unreleased, 2026-11-27
+### Correctness contracts — implemented 2026-11-27
 
 - Add `optimizer-correctness-v8` execution readers without changing historical
   plan or spec digests.
@@ -31,5 +38,4 @@
   other protocols retain their existing context rules. Older policy values do
   not change. The provider's encoder input contract is documented at
   <https://docs.fastino.ai/inference/chat-completions>.
-- This source revision is not a publication or production rollout. It requires
-  compatible hosted readers before new marked runs are created.
+- Hosted rollout requires compatible readers before new marked runs are created.

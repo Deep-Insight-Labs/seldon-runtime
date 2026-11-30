@@ -9,9 +9,11 @@ Optimization and hosted comparison happen on Seldon. The runtime contains no
 optimizer, billing service, dashboard or server infrastructure. Its first local
 model adapter uses pinned GLiNER2 open weights for extraction and classification.
 
-The first preview, [\`0.1.1.dev0\`](https://pypi.org/project/seldon-runtime/0.1.1.dev0/),
-is available on PyPI. Local execution requires a Seldon deployment with bundle
-delivery enabled for your workspace.
+The current preview, [`0.1.1.dev1`](https://pypi.org/project/seldon-runtime/0.1.1.dev1/),
+is available on PyPI. Hosted bundle execution requires a Seldon deployment with
+bundle delivery enabled for your workspace. The separate standalone artifact reader
+uses caller-supplied model bindings without a Seldon service; its compiler exporter
+is still in development.
 
 ## Install
 
@@ -23,14 +25,14 @@ On Linux, install CPU PyTorch explicitly to avoid downloading CUDA dependencies:
 
 ```sh
 python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev0'
+python -m pip install 'seldon-runtime[gliner]==0.1.1.dev1'
 ```
 
 On macOS:
 
 ```sh
 python -m pip install torch
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev0'
+python -m pip install 'seldon-runtime[gliner]==0.1.1.dev1'
 ```
 
 In a uv environment, use `uv pip install` for the same commands. In a Linux uv
@@ -38,7 +40,7 @@ project, persist the dedicated torch index:
 
 ```sh
 uv add torch --index pytorch=https://download.pytorch.org/whl/cpu
-uv add 'seldon-runtime[gliner]==0.1.1.dev0'
+uv add 'seldon-runtime[gliner]==0.1.1.dev1'
 ```
 
 The model weights and tokenizer files download on first use. Cache the pinned
@@ -181,7 +183,7 @@ the complete compiler-to-runtime lifecycle.
 
 ### Interpreter development
 
-The unreleased `0.1.1.dev1` readers support `optimizer-correctness-v8`.
+The published `0.1.1.dev1` readers support `optimizer-correctness-v8`.
 New `chunk_text` steps may freeze `token_boundary: "utf8-v2"` with `unit: "tokens"`;
 this counts tokenizer tokens without splitting UTF-8 characters. Steps without
 the marker keep their historical chunk boundaries. The kernel still enforces its
