@@ -9,7 +9,7 @@ Optimization and hosted comparison happen on Seldon. The runtime contains no
 optimizer, billing service, dashboard or server infrastructure. Its first local
 model adapter uses pinned GLiNER2 open weights for extraction and classification.
 
-The current preview, [`0.1.1.dev1`](https://pypi.org/project/seldon-runtime/0.1.1.dev1/),
+The current preview, [`0.1.1.dev2`](https://pypi.org/project/seldon-runtime/0.1.1.dev2/),
 is available on PyPI. Hosted bundle execution requires a Seldon deployment with
 bundle delivery enabled for your workspace. The separate standalone artifact reader
 uses caller-supplied model bindings without a Seldon service; its compiler exporter
@@ -25,14 +25,14 @@ On Linux, install CPU PyTorch explicitly to avoid downloading CUDA dependencies:
 
 ```sh
 python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev1'
+python -m pip install 'seldon-runtime[gliner]==0.1.1.dev2'
 ```
 
 On macOS:
 
 ```sh
 python -m pip install torch
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev1'
+python -m pip install 'seldon-runtime[gliner]==0.1.1.dev2'
 ```
 
 In a uv environment, use `uv pip install` for the same commands. In a Linux uv
@@ -40,22 +40,21 @@ project, persist the dedicated torch index:
 
 ```sh
 uv add torch --index pytorch=https://download.pytorch.org/whl/cpu
-uv add 'seldon-runtime[gliner]==0.1.1.dev1'
+uv add 'seldon-runtime[gliner]==0.1.1.dev2'
 ```
 
-The model weights and tokenizer files download on first use. Cache the pinned
-snapshot in advance for restricted networks. Token-chunked plans also need the
-tiktoken BPE cache (`TIKTOKEN_CACHE_DIR`). Model weights are not bundled in the wheel.
+Optional GLiNER model weights and their tokenizer files download on first use.
+Cache the pinned snapshot in advance for restricted networks; these model assets
+are not bundled in the wheel.
 
-The unreleased `0.1.1.dev2` candidate removes the separate tiktoken cache prerequisite:
-its wheel and source distribution include the fixed `o200k_base` vocabulary used
-for Seldon token budgets and chunking. The runtime verifies its hash and constructs
+Since `0.1.1.dev2`, the wheel and source distribution include the fixed `o200k_base`
+vocabulary used for Seldon token budgets and chunking. The runtime verifies its hash and constructs
 the encoding directly; it never downloads or repairs missing/corrupt tokenizer
 data. No network or writable cache is required for these operations. Optional
 GLiNER weights and their own tokenizer files still require advance preparation.
 See [third-party notices](THIRD_PARTY_NOTICES.md) and
 [asset provenance](seldon_runtime/data/provenance.json) for sources and license basis.
-The published dev1 installation commands above retain their original prerequisites.
+Older dev1 installations still require a prepared tiktoken BPE cache.
 
 ## Run a Function locally
 
@@ -125,12 +124,12 @@ Always close the runner to stop background tasks and attempt a bounded flush.
 
 ## Development
 
-### Standalone compiler artifacts (unreleased)
+### Standalone compiler artifacts (preview)
 
 The separate compiler-artifact reader executes locally compiled user-owned plans.
 It does not use `Runner.load`, hosted Function IDs, a Seldon API key, refresh or
-telemetry. This reader is under development; a public compiler/exporter is not yet
-available. The existing hosted-bundle instructions above remain unchanged.
+telemetry. The reader is included in the published preview; a public compiler/exporter
+is not yet available. The existing hosted-bundle instructions above remain unchanged.
 
 An export directory contains one `manifest.json`, at most 2 MiB. Plan and spec are
 inline; no file paths, URLs, credentials or executable Python are supported. The
@@ -143,9 +142,9 @@ a development environment with `python -m pip install '.[schema]'` followed by
 that generator's `--check` mode, independently of the runtime compatibility matrix.
 
 The manifest freezes the compiler version and an explicit runtime version. New
-exports target the current producer version (`0.1.1.dev2` in this unreleased
-candidate). The dev2 reader accepts the reviewed set `0.1.1.dev1` and `0.1.1.dev2`;
-original dev1 manifests retain their pin and hashes. This packaging fix preserves
+exports target the current runtime version (`0.1.1.dev2`). The dev2 reader accepts
+the reviewed set `0.1.1.dev1` and `0.1.1.dev2`; original dev1 manifests retain their
+pin and hashes. This packaging fix preserves
 token and plan semantics. dev0 and future versions are rejected until explicitly
 reviewed; there is no version-prefix or range-based compatibility inference.
 The manifest also freezes the optimizer contract (v1–v8), evaluation semantics,
@@ -238,8 +237,8 @@ Linux ARM64 CPU; other hardware and Windows are not claimed as qualified.
 ## Releases
 
 The publishing workflow is `.github/workflows/runtime-publish.yml` in
-`Deep-Insight-Labs/seldon-runtime`. Register project `seldon-runtime` as a trusted
-publisher on TestPyPI with environment `testpypi`, and on PyPI with environment
+`Deep-Insight-Labs/seldon-runtime`. Trusted publishers are configured for project
+`seldon-runtime` on TestPyPI with environment `testpypi` and PyPI with environment
 `pypi`. A `runtime-v<version>` tag must match `pyproject.toml` and `__version__`.
 
 Publication is disabled unless `SELDON_RUNTIME_TESTPYPI_PUBLISH_ENABLED` and

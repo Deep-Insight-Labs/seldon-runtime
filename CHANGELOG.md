@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.1.1.dev2 — unreleased
+## 0.1.1.dev2 — published 2026-11-30
+
+Published revision `5d30a44` through [Runtime Publish](https://github.com/Deep-Insight-Labs/seldon-runtime/actions/runs/46427361111):
+all three Linux compatibility jobs, artifact build, installed-TestPyPI probe and
+PyPI publication succeeded. This release does not deploy hosted Seldon or publish
+the standalone compiler.
+
+Local qualification passed 213 runtime tests with current dependencies and again
+with Python 3.11, Pydantic 2.2.0 and tiktoken 0.7.0. Linux containers with networking
+disabled passed 213 runtime tests and 205 staged compiler tests. The compiler
+check used a candidate runtime dependency override; it establishes consumer
+compatibility, not installation or publication of a compiler release. No new
+live-model qualification or production deployment is claimed.
 
 - Bundle the immutable o200k_base rank data and construct its encoding locally.
   Token budgets and both historical/UTF-8 chunk boundaries previously depended on

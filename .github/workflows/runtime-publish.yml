@@ -1,16 +1,13 @@
 name: Runtime Publish
 
-# Builds the standalone `seldon-runtime` wheel and (once enabled) publishes it to
-# PyPI via a trusted publisher (OIDC, no stored token; same pattern as the backend
-# deploy). Tag `runtime-v<version>` must equal the version in
-# pyproject.toml. Versions are immutable on PyPI: bump on
-# every publish.
+# Builds the standalone `seldon-runtime` wheel and publishes eligible release tags
+# via configured TestPyPI/PyPI trusted publishers (OIDC, no stored token).
+# Tag `runtime-v<version>` must equal the version in pyproject.toml.
+# Versions are immutable on PyPI: bump on every publish.
 #
-# Publication stays disabled until registry setup is complete. The production
-# job requires SELDON_RUNTIME_PUBLISH_ENABLED, deliberately unset. First
-# register trusted publishers on TestPyPI/PyPI (project seldon-runtime, this
-# owner/repository, workflow runtime-publish.yml, environments testpypi/pypi),
-# create both GitHub environments, then enable the corresponding variables.
+# Trusted publishers and environments testpypi/pypi are configured. The separate
+# SELDON_RUNTIME_TESTPYPI_PUBLISH_ENABLED and SELDON_RUNTIME_PUBLISH_ENABLED
+# variables remain publication gates; manual branch dispatch only builds artifacts.
 
 on:
   push:
