@@ -1,2 +1,4 @@
 include LICENSE NOTICE README.md CHANGELOG.md runtime_modules.txt
 recursive-include tests *.py *.json
+recursive-include schemas *.json
+include scripts/export_artifact_schema.py

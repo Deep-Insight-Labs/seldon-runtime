@@ -8,6 +8,7 @@ float serialization) fail loudly. Run from outside the source tree:
     python wheel_probe.py <runtime_modules.txt> <plan-fixtures-dir> <digest_goldens.json>
 """
 
+import asyncio
 import importlib
 import json
 import sys
@@ -61,6 +62,23 @@ def main(modules_file: str, plans_dir: str, goldens_file: str) -> int:
         estimator_for=lambda _: None,
     )
     assert input_bound > 0 and output_bound == 4096
+    # A standalone artifact executes from the installed wheel with only a
+    # customer callback; the hosted Runner and compiler are not involved.
+    artifact_api = mods["artifact"]
+    artifact = artifact_api.load_artifact(Path(goldens_file).parent / "compiler-artifact")
+    requirements = artifact.manifest.models["custom"]
+    requests = []
+
+    async def customer_provider(value):
+        requests.append(value)
+        content = value["messages"][0]["content"]
+        return {"label": "positive" if "positive" in content else "negative"}
+
+    bindings = {"custom": artifact_api.RuntimeBinding(requirements, customer_provider)}
+    for text in ("positive", "negative"):
+        result = asyncio.run(artifact.run({"text": text}, bindings=bindings))
+        assert result.output == {"label": text} and not result.fallback_used
+    assert len(requests) == 2
     print(f"imported {len(names)} modules; checked {len(plans)} plans, {len(specs)} specs")
     if bad:
         print("DIGEST MISMATCH: " + ", ".join(bad))

@@ -113,6 +113,74 @@ Always close the runner to stop background tasks and attempt a bounded flush.
 
 ## Development
 
+### Standalone compiler artifacts (unreleased)
+
+The separate compiler-artifact reader executes locally compiled user-owned plans.
+It does not use `Runner.load`, hosted Function IDs, a Seldon API key, refresh or
+telemetry. This reader is under development; a public compiler/exporter is not yet
+available. The existing hosted-bundle instructions above remain unchanged.
+
+An export directory contains one `manifest.json`, at most 2 MiB. Plan and spec are
+inline; no file paths, URLs, credentials or executable Python are supported. The
+generated [JSON schema](schemas/compiler-artifact-v1.json) defines the envelope.
+Schema generation uses a separately pinned development dependency because supported
+Pydantic versions emit different schema descriptions. Runtime compatibility remains
+`pydantic>=2.2`; all supported versions run the semantic reader tests. Regenerate in
+a development environment with `python -m pip install '.[schema]'` followed by
+`python -m scripts.export_artifact_schema`. CI checks the committed schema using
+that generator's `--check` mode, independently of the runtime compatibility matrix.
+
+The manifest freezes the compiler version, exact runtime version (`0.1.1.dev1`),
+optimizer contract (v1–v8), evaluation semantics, instruction envelope, conditional
+permission, plan/spec hashes, model requirements and a small evidence summary.
+`manifest_digest` is the canonical runtime `digest` of all raw manifest fields
+except `manifest_digest`. Plan/spec digests use their validated model `.digest`.
+Omitted/default fields therefore follow the existing runtime serialization contract.
+
+Supply endpoint configuration and credentials through your own transport, never
+through the artifact. For example, given an independently configured asynchronous
+`customer_provider(payload)` that returns decoded JSON output:
+
+```python
+from seldon_runtime.artifact import ModelRequirements, RuntimeBinding, load_artifact
+
+artifact = load_artifact("./selected-pipeline")
+configured_model = ModelRequirements(
+    protocol="openai-chat-completions",
+    capabilities=("chat", "structured_output"),
+    context_length=8192,
+    max_output_tokens=256,
+    revision="deployment-1",
+)
+bindings = {"custom": RuntimeBinding(configured_model, customer_provider)}
+result = await artifact.run({"text": "customer input"}, bindings=bindings, timeout=55)
+```
+
+The binding keys must exactly cover the models used by the plan and its explicit
+reference fallback. Configure capabilities and revision from your actual endpoint;
+copying them from an untrusted artifact does not qualify a model. Protocol/revision
+and output ceiling must match, capabilities must cover the requirements, and context
+must be at least the declared size. The reader applies the frozen output/context
+policy before invoking a provider; your transport still owns TLS, credential origin
+binding, response-size limits and protocol decoding. Known transport failures use
+`ProviderError`; untyped failures stop without automatic fallback or retry.
+
+This initial handoff supports OpenAI-compatible chat steps and supported deterministic
+operators, including versioned chunking/conditional graphs. Native `choice`/`extract`
+adapters and research `generated_kernel` steps are explicitly rejected. A model
+revision is an operator-supplied identity, not proof of immutable upstream weights.
+Artifacts may contain sensitive prompts/spec text. Digest checks detect corruption,
+not malicious replacement of both the content and its digest; trust the producer
+separately. Linux/macOS filesystem APIs are used; Windows is not qualified.
+
+The standalone fixture in `tests/fixtures/compiler-artifact` is generated from the
+runtime test factory, pending a real compiler producer. Installed wheel/sdist probes
+exercise its nonconstant execution through the real interpreter with a deterministic
+provider callback. They do not qualify a live model, compiler selection quality or
+the complete compiler-to-runtime lifecycle.
+
+### Interpreter development
+
 The unreleased `0.1.1.dev1` readers support `optimizer-correctness-v8`.
 New `chunk_text` steps may freeze `token_boundary: "utf8-v2"` with `unit: "tokens"`;
 this counts tokenizer tokens without splitting UTF-8 characters. Steps without

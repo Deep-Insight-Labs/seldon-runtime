@@ -1,0 +1,1663 @@
+{
+  "$defs": {
+    "Binding": {
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "title": "Call",
+          "type": "string"
+        },
+        "message": {
+          "maximum": 31,
+          "minimum": 0,
+          "title": "Message",
+          "type": "integer"
+        },
+        "placeholder": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Placeholder",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "call",
+        "message",
+        "placeholder",
+        "source"
+      ],
+      "title": "Binding",
+      "type": "object"
+    },
+    "EvaluationCheck": {
+      "additionalProperties": false,
+      "description": "Configuration of bounded built-in checks, never generated executable code.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "schema",
+            "collection",
+            "spans",
+            "quotes",
+            "enum",
+            "exact",
+            "records",
+            "decimal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "default": "",
+          "maxLength": 256,
+          "title": "Path",
+          "type": "string"
+        },
+        "source_path": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Path"
+        },
+        "min_items": {
+          "default": 0,
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Min Items",
+          "type": "integer"
+        },
+        "max_items": {
+          "default": 1000,
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Max Items",
+          "type": "integer"
+        },
+        "text_field": {
+          "default": "text",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Text Field",
+          "type": "string"
+        },
+        "start_field": {
+          "default": "start",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Start Field",
+          "type": "string"
+        },
+        "end_field": {
+          "default": "end",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "End Field",
+          "type": "string"
+        },
+        "source_field": {
+          "default": "source",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Source Field",
+          "type": "string"
+        },
+        "quote_field": {
+          "default": "quote",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Quote Field",
+          "type": "string"
+        },
+        "sources": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "maxProperties": 16,
+          "title": "Sources",
+          "type": "object"
+        },
+        "allowed": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxItems": 128,
+          "title": "Allowed",
+          "type": "array"
+        },
+        "min_chars": {
+          "default": 1,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Min Chars",
+          "type": "integer"
+        },
+        "normalization": {
+          "default": "none",
+          "enum": [
+            "none",
+            "typographic_whitespace"
+          ],
+          "title": "Normalization",
+          "type": "string"
+        },
+        "offset_unit": {
+          "default": "codepoint",
+          "enum": [
+            "codepoint",
+            "utf16"
+          ],
+          "title": "Offset Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "EvaluationCheck",
+      "type": "object"
+    },
+    "EvaluationExample": {
+      "additionalProperties": false,
+      "properties": {
+        "input_origin": {
+          "enum": [
+            "synthetic",
+            "uploaded",
+            "recorded"
+          ],
+          "title": "Input Origin",
+          "type": "string"
+        },
+        "label_origin": {
+          "enum": [
+            "human",
+            "reference",
+            "judge",
+            "unknown"
+          ],
+          "title": "Label Origin",
+          "type": "string"
+        },
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        },
+        "output": {
+          "default": null,
+          "title": "Output"
+        },
+        "expected": {
+          "default": null,
+          "title": "Expected"
+        },
+        "assertions": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Assertions",
+          "type": "array"
+        },
+        "group": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Group"
+        },
+        "weight": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weight"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "enum": [
+                "training",
+                "development",
+                "confirmation"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Role"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "input"
+      ],
+      "title": "EvaluationExample",
+      "type": "object"
+    },
+    "EvaluationFunction": {
+      "additionalProperties": false,
+      "properties": {
+        "recording_examples_ref": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recording Examples Ref"
+        },
+        "version": {
+          "const": "evaluation-function-v1",
+          "default": "evaluation-function-v1",
+          "title": "Version",
+          "type": "string"
+        },
+        "instructions": {
+          "maxLength": 8192,
+          "minLength": 1,
+          "title": "Instructions",
+          "type": "string"
+        },
+        "criteria": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Criteria",
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/EvaluationCheck"
+          },
+          "maxItems": 16,
+          "title": "Checks",
+          "type": "array"
+        },
+        "examples": {
+          "items": {
+            "$ref": "#/$defs/EvaluationExample"
+          },
+          "maxItems": 1000,
+          "title": "Examples",
+          "type": "array"
+        },
+        "metric": {
+          "anyOf": [
+            {
+              "enum": [
+                "exact_match",
+                "binary_f1",
+                "value_weighted_recall",
+                "within_tolerance",
+                "mean_absolute_error",
+                "macro_f1",
+                "set_f1",
+                "field_accuracy",
+                "record_f1",
+                "span_f1"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metric"
+        },
+        "positive_label": {
+          "default": null,
+          "title": "Positive Label"
+        },
+        "prediction_path": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prediction Path"
+        },
+        "prediction_map": {
+          "items": {
+            "$ref": "#/$defs/PredictionMapping"
+          },
+          "maxItems": 128,
+          "title": "Prediction Map",
+          "type": "array"
+        },
+        "negative_label": {
+          "default": null,
+          "title": "Negative Label"
+        },
+        "prediction_threshold": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PredictionThreshold"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "absolute_tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Absolute Tolerance"
+        },
+        "relative_tolerance": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relative Tolerance"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Fields",
+          "type": "array"
+        },
+        "record_key": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Record Key",
+          "type": "array"
+        },
+        "empty_values": {
+          "default": "distinct",
+          "enum": [
+            "distinct",
+            "equivalent"
+          ],
+          "title": "Empty Values",
+          "type": "string"
+        },
+        "span_match": {
+          "default": "exact",
+          "enum": [
+            "exact",
+            "overlap"
+          ],
+          "title": "Span Match",
+          "type": "string"
+        },
+        "span_start_field": {
+          "default": "start",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Span Start Field",
+          "type": "string"
+        },
+        "span_end_field": {
+          "default": "end",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Span End Field",
+          "type": "string"
+        },
+        "span_label_field": {
+          "default": "label",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Span Label Field",
+          "type": "string"
+        },
+        "span_source_path": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Span Source Path"
+        },
+        "span_context_policy": {
+          "default": "strict",
+          "enum": [
+            "strict",
+            "hint"
+          ],
+          "title": "Span Context Policy",
+          "type": "string"
+        },
+        "offset_unit": {
+          "default": "codepoint",
+          "enum": [
+            "codepoint",
+            "utf16"
+          ],
+          "title": "Offset Unit",
+          "type": "string"
+        },
+        "expected_role": {
+          "default": "authoritative",
+          "enum": [
+            "authoritative",
+            "reference_answer"
+          ],
+          "title": "Expected Role",
+          "type": "string"
+        },
+        "judge_profile": {
+          "default": "standard",
+          "enum": [
+            "standard",
+            "verify_derived"
+          ],
+          "title": "Judge Profile",
+          "type": "string"
+        }
+      },
+      "required": [
+        "instructions"
+      ],
+      "title": "EvaluationFunction",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "evaluation_semantics": {
+          "enum": [
+            "evaluation-semantics-v1",
+            "evaluation-semantics-v2",
+            "evaluation-semantics-v3"
+          ],
+          "title": "Evaluation Semantics",
+          "type": "string"
+        },
+        "samples": {
+          "minimum": 0,
+          "title": "Samples",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "candidate_id",
+        "evaluation_semantics",
+        "samples"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "FunctionSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "function-spec-v1",
+          "default": "function-spec-v1",
+          "title": "Version",
+          "type": "string"
+        },
+        "output_token_policy": {
+          "default": "request",
+          "enum": [
+            "request",
+            "endpoint_max",
+            "bounded_8192",
+            "context_measured_v1",
+            "context_measured_v2",
+            "context_measured_v3"
+          ],
+          "title": "Output Token Policy",
+          "type": "string"
+        },
+        "reference_binding": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferenceBinding"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "calls": {
+          "items": {
+            "$ref": "#/$defs/RequestContract"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Calls",
+          "type": "array"
+        },
+        "inputs": {
+          "additionalProperties": true,
+          "title": "Inputs",
+          "type": "object"
+        },
+        "input_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Schema"
+        },
+        "wire_mode": {
+          "default": "messages",
+          "enum": [
+            "messages",
+            "input_object",
+            "template"
+          ],
+          "title": "Wire Mode",
+          "type": "string"
+        },
+        "template_syntax": {
+          "anyOf": [
+            {
+              "enum": [
+                "python_format",
+                "jinja_variables"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Template Syntax"
+        },
+        "bindings": {
+          "items": {
+            "$ref": "#/$defs/Binding"
+          },
+          "maxItems": 64,
+          "title": "Bindings",
+          "type": "array"
+        },
+        "output_schema": {
+          "additionalProperties": true,
+          "title": "Output Schema",
+          "type": "object"
+        },
+        "evaluator": {
+          "default": "exact",
+          "enum": [
+            "exact",
+            "records",
+            "decimal",
+            "rubric"
+          ],
+          "title": "Evaluator",
+          "type": "string"
+        },
+        "evaluation_pending": {
+          "default": false,
+          "title": "Evaluation Pending",
+          "type": "boolean"
+        },
+        "rubric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rubric"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evaluation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvaluationFunction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "preparation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Preparation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Assumptions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "calls",
+        "inputs",
+        "output_schema"
+      ],
+      "title": "FunctionSpec",
+      "type": "object"
+    },
+    "Message": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "system",
+            "developer",
+            "user",
+            "assistant"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "content": {
+          "maxLength": 262144,
+          "title": "Content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "content"
+      ],
+      "title": "Message",
+      "type": "object"
+    },
+    "ModelRequirements": {
+      "additionalProperties": false,
+      "description": "Execution capabilities, not endpoint discovery or proof of model quality.",
+      "properties": {
+        "protocol": {
+          "const": "openai-chat-completions",
+          "title": "Protocol",
+          "type": "string"
+        },
+        "capabilities": {
+          "items": {
+            "enum": [
+              "chat",
+              "structured_output",
+              "tools"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "context_length": {
+          "maximum": 100000000,
+          "minimum": 1,
+          "title": "Context Length",
+          "type": "integer"
+        },
+        "max_output_tokens": {
+          "maximum": 10000000,
+          "minimum": 1,
+          "title": "Max Output Tokens",
+          "type": "integer"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Revision"
+        }
+      },
+      "required": [
+        "protocol",
+        "capabilities",
+        "context_length",
+        "max_output_tokens",
+        "revision"
+      ],
+      "title": "ModelRequirements",
+      "type": "object"
+    },
+    "ObjectiveCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "collection",
+            "quotes"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 256,
+          "pattern": "^(?:/.*)?$",
+          "title": "Path",
+          "type": "string"
+        },
+        "min_items": {
+          "default": 0,
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Min Items",
+          "type": "integer"
+        },
+        "max_items": {
+          "default": 1000,
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Max Items",
+          "type": "integer"
+        },
+        "source_field": {
+          "default": "memo",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Source Field",
+          "type": "string"
+        },
+        "quote_field": {
+          "default": "quote",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Quote Field",
+          "type": "string"
+        },
+        "sources": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "maxProperties": 16,
+          "title": "Sources",
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ],
+      "title": "ObjectiveCheck",
+      "type": "object"
+    },
+    "Plan": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "default": "function-plan-v1",
+          "enum": [
+            "function-plan-v1",
+            "function-plan-v2",
+            "function-plan-v3",
+            "function-plan-v4",
+            "function-plan-v5"
+          ],
+          "title": "Version",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "title": "Steps",
+          "type": "array"
+        },
+        "fallback": {
+          "default": false,
+          "title": "Fallback",
+          "type": "boolean"
+        },
+        "max_items": {
+          "default": 1000,
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Items",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "title": "Plan",
+      "type": "object"
+    },
+    "Predicate": {
+      "additionalProperties": false,
+      "properties": {
+        "operator": {
+          "enum": [
+            "eq",
+            "in",
+            "lt",
+            "le",
+            "gt",
+            "ge",
+            "all",
+            "any"
+          ],
+          "title": "Operator",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "value": {
+          "default": null,
+          "title": "Value"
+        },
+        "clauses": {
+          "items": {
+            "$ref": "#/$defs/Predicate"
+          },
+          "maxItems": 4,
+          "title": "Clauses",
+          "type": "array"
+        }
+      },
+      "required": [
+        "operator"
+      ],
+      "title": "Predicate",
+      "type": "object"
+    },
+    "PredictionMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source"
+        },
+        "target": {
+          "title": "Target"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "PredictionMapping",
+      "type": "object"
+    },
+    "PredictionThreshold": {
+      "additionalProperties": false,
+      "description": "Maps a numeric score to the positive (true) or negative (false) class.",
+      "properties": {
+        "operator": {
+          "enum": [
+            "ge",
+            "gt",
+            "le",
+            "lt"
+          ],
+          "title": "Operator",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "operator",
+        "value"
+      ],
+      "title": "PredictionThreshold",
+      "type": "object"
+    },
+    "Preparation": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "preparation-v1",
+          "default": "preparation-v1",
+          "title": "Version",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "description",
+            "example",
+            "request",
+            "trace_call",
+            "sdk"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "unresolved",
+            "resolved"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "source_version": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Version"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        },
+        "pending_settings": {
+          "items": {
+            "enum": [
+              "temperature",
+              "max_tokens"
+            ],
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "Pending Settings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "status"
+      ],
+      "title": "Preparation",
+      "type": "object"
+    },
+    "ReferenceBinding": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "function-reference-binding-v1",
+          "default": "function-reference-binding-v1",
+          "title": "Version",
+          "type": "string"
+        },
+        "connection_id": {
+          "format": "uuid",
+          "title": "Connection Id",
+          "type": "string"
+        },
+        "logical_model": {
+          "title": "Logical Model",
+          "type": "string"
+        },
+        "mapping_revision": {
+          "minimum": 1,
+          "title": "Mapping Revision",
+          "type": "integer"
+        },
+        "provider_slug": {
+          "title": "Provider Slug",
+          "type": "string"
+        },
+        "endpoint_host": {
+          "title": "Endpoint Host",
+          "type": "string"
+        },
+        "upstream_model": {
+          "title": "Upstream Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "connection_id",
+        "logical_model",
+        "mapping_revision",
+        "provider_slug",
+        "endpoint_host",
+        "upstream_model"
+      ],
+      "title": "ReferenceBinding",
+      "type": "object"
+    },
+    "RequestContract": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/Message"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Messages",
+          "type": "array"
+        },
+        "temperature": {
+          "anyOf": [
+            {
+              "maximum": 2,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 0,
+          "title": "Temperature"
+        },
+        "max_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 2048,
+          "title": "Max Tokens"
+        },
+        "response_format": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Response Format"
+        },
+        "tools": {
+          "anyOf": [
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tools"
+        },
+        "tool_choice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tool Choice"
+        },
+        "parallel_tool_calls": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parallel Tool Calls"
+        }
+      },
+      "required": [
+        "id",
+        "model",
+        "messages"
+      ],
+      "title": "RequestContract",
+      "type": "object"
+    },
+    "Rubric": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "default": "rubric-v1",
+          "enum": [
+            "rubric-v1",
+            "rubric-v2"
+          ],
+          "title": "Version",
+          "type": "string"
+        },
+        "judge_model": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Judge Model",
+          "type": "string"
+        },
+        "criteria": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Criteria",
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ObjectiveCheck"
+          },
+          "maxItems": 8,
+          "title": "Checks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "judge_model",
+        "criteria"
+      ],
+      "title": "Rubric",
+      "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "branch",
+            "merge",
+            "return",
+            "copy",
+            "parse_json",
+            "object",
+            "lookup",
+            "compare",
+            "filter",
+            "map",
+            "decimal_sum",
+            "decimal_add",
+            "decimal_multiply",
+            "generated_kernel",
+            "llm",
+            "choice",
+            "extract",
+            "normalize_text",
+            "chunk_text",
+            "retrieve_candidates",
+            "exact_links",
+            "resolve_links",
+            "assemble_records",
+            "align_spans",
+            "project_records",
+            "merge_spans",
+            "merge_records",
+            "merge_labels"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "config": {
+          "additionalProperties": true,
+          "title": "Config",
+          "type": "object"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "call": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Call"
+        },
+        "instruction_mode": {
+          "default": "original_call_ref",
+          "enum": [
+            "original_call_ref",
+            "append_instruction",
+            "replacement_messages"
+          ],
+          "title": "Instruction Mode",
+          "type": "string"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "messages": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Message"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Messages"
+        },
+        "output_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Schema"
+        },
+        "output_binding": {
+          "default": "call",
+          "enum": [
+            "call",
+            "stage"
+          ],
+          "title": "Output Binding",
+          "type": "string"
+        },
+        "over": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Over"
+        },
+        "max_chunks": {
+          "anyOf": [
+            {
+              "maximum": 16,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Chunks"
+        },
+        "next": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next"
+        },
+        "predicate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Predicate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "true_next": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "True Next"
+        },
+        "false_next": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "False Next"
+        },
+        "incoming": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Incoming"
+        },
+        "bind_call": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bind Call"
+        }
+      },
+      "required": [
+        "id",
+        "op"
+      ],
+      "title": "Step",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "compiler-artifact-v1",
+      "title": "Version",
+      "type": "string"
+    },
+    "compiler_version": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9.+_-]+$",
+      "title": "Compiler Version",
+      "type": "string"
+    },
+    "runtime_version": {
+      "const": "0.1.1.dev1",
+      "title": "Runtime Version",
+      "type": "string"
+    },
+    "optimizer_contract_version": {
+      "enum": [
+        "optimizer-correctness-v1",
+        "optimizer-correctness-v2",
+        "optimizer-correctness-v3",
+        "optimizer-correctness-v4",
+        "optimizer-correctness-v5",
+        "optimizer-correctness-v6",
+        "optimizer-correctness-v7",
+        "optimizer-correctness-v8"
+      ],
+      "title": "Optimizer Contract Version",
+      "type": "string"
+    },
+    "instruction_envelope": {
+      "anyOf": [
+        {
+          "const": "instruction-envelope-v1",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Instruction Envelope"
+    },
+    "conditional": {
+      "title": "Conditional",
+      "type": "boolean"
+    },
+    "spec": {
+      "$ref": "#/$defs/FunctionSpec"
+    },
+    "plan": {
+      "$ref": "#/$defs/Plan"
+    },
+    "models": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ModelRequirements"
+      },
+      "maxProperties": 19,
+      "title": "Models",
+      "type": "object"
+    },
+    "evidence": {
+      "$ref": "#/$defs/Evidence"
+    },
+    "spec_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Spec Digest",
+      "type": "string"
+    },
+    "plan_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Plan Digest",
+      "type": "string"
+    },
+    "manifest_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Manifest Digest",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "compiler_version",
+    "runtime_version",
+    "optimizer_contract_version",
+    "instruction_envelope",
+    "conditional",
+    "spec",
+    "plan",
+    "models",
+    "evidence",
+    "spec_digest",
+    "plan_digest",
+    "manifest_digest"
+  ],
+  "title": "ArtifactManifest",
+  "type": "object"
+}

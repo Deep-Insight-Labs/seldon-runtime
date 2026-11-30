@@ -28,6 +28,11 @@ jobs:
         run: python -m pip install 'pydantic==${{ matrix.pydantic }}'
       - run: python -m ruff check . && python -m ruff format --check .
       - run: python -m pytest -q
+      - name: Check generated artifact schema with its pinned generator
+        if: matrix.python == '3.11' && matrix.pydantic == 'latest'
+        run: |
+          python -m pip install '.[schema]'
+          python -m scripts.export_artifact_schema --check
       - run: python -m build
       - run: python -m twine check dist/*
       - run: python scripts/verify_artifacts.py dist/*

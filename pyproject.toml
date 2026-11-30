@@ -19,6 +19,7 @@ Issues = "https://github.com/Deep-Insight-Labs/seldon-runtime/issues"
 [project.optional-dependencies]
 gliner = ["gliner2[local]~=2.1.0"]
 dev = ["pytest>=8", "ruff==0.16.4", "build>=1", "twine>=6"]
+schema = ["pydantic==2.14.4"]
 
 [tool.setuptools]
 packages = ["seldon_runtime"]
