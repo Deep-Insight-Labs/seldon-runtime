@@ -20,3 +20,4 @@ instruction_envelope
 local_models
 local_telemetry
 artifact
+tokenizer

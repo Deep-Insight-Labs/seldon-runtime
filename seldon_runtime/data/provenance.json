@@ -1,0 +1,11 @@
+{
+  "asset": "o200k_base.tiktoken",
+  "bytes": 3613922,
+  "sha256": "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
+  "source": "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken",
+  "upstream_constructor": "https://github.com/openai/tiktoken/blob/bfe00ad1bf59fac47513b45fe5173672dcbbcbb4/tiktoken_ext/openai_public.py",
+  "upstream_code_license": "MIT",
+  "redistribution_example": "https://github.com/zurawiki/tiktoken-rs/blob/72a5a800651a1cea1ad609292446ba02c80e3bcd/tiktoken-rs/assets/o200k_base.tiktoken",
+  "redistribution_project_license": "MIT",
+  "asset_license_note": "The Azure asset has no separately stated license located in upstream materials. The MIT project license and byte-identical MIT-project redistribution are the recorded basis; no independent asset-license grant is asserted."
+}

@@ -1,7 +1,7 @@
 {
   "version": "compiler-artifact-v1",
   "compiler_version": "0.1.0.dev0",
-  "runtime_version": "0.1.1.dev1",
+  "runtime_version": "0.1.1.dev2",
   "optimizer_contract_version": "optimizer-correctness-v7",
   "instruction_envelope": null,
   "conditional": false,
@@ -86,5 +86,5 @@
   },
   "spec_digest": "5025586f14a96c80e6b20342936b3c3aac09bd0a4462a14c891a67e99705ca2d",
   "plan_digest": "c7e78e21647a55df7b06685eb627458b384e95356ad46622c38c731cc3d6cb89",
-  "manifest_digest": "6067a7557ac4193e2ba9d18b9dcd9e719d11cc9aa1b66d6623ea96010c791a52"
+  "manifest_digest": "7339a9a9e35383623b50b5aeaf955442ca534af8ef1ae3ed5086d877132d42b6"
 }

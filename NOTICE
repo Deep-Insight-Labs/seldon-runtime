@@ -7,3 +7,7 @@ infrastructure and dashboard are not part of this distribution.
 
 Optional GLiNER2 code and downloaded model weights remain under their respective
 upstream licenses. Their licenses are not replaced by this project license.
+
+The bundled o200k_base tokenizer constructor and vocabulary have separate upstream
+provenance and MIT notices in THIRD_PARTY_NOTICES.md. That file records the absence
+of a separately stated license for the Azure rank asset without claiming one.

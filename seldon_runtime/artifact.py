@@ -25,7 +25,7 @@ from .program_validation import validate_program
 from .provider_error import ProviderError
 
 MAX_ARTIFACT_BYTES = 2 * 1024 * 1024
-RUNTIME_VERSION = "0.1.1.dev1"
+RUNTIME_VERSION = "0.1.1.dev2"
 _SHA256 = r"^[0-9a-f]{64}$"
 Capability = Literal["chat", "structured_output", "tools"]
 OptimizerContract = Literal[
@@ -69,9 +69,9 @@ class Evidence(_Data):
 class ArtifactManifest(_Data):
     version: Literal["compiler-artifact-v1"]
     compiler_version: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9.+_-]+$")
-    # Exact runtime identity keeps unpublished semantic readers from being guessed
-    # compatible by numeric-prefix comparison (for example dev0 versus dev1).
-    runtime_version: Literal["0.1.1.dev1"]
+    # Explicit reviewed reader compatibility, never a version-prefix/range guess.
+    # dev2 changes asset delivery only; dev1's token and plan semantics are frozen.
+    runtime_version: Literal["0.1.1.dev1", "0.1.1.dev2"]
     optimizer_contract_version: OptimizerContract
     instruction_envelope: Literal["instruction-envelope-v1"] | None
     conditional: bool = Field(strict=True)

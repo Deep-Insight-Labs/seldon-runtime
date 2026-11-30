@@ -47,6 +47,16 @@ The model weights and tokenizer files download on first use. Cache the pinned
 snapshot in advance for restricted networks. Token-chunked plans also need the
 tiktoken BPE cache (`TIKTOKEN_CACHE_DIR`). Model weights are not bundled in the wheel.
 
+The unreleased `0.1.1.dev2` candidate removes the separate tiktoken cache prerequisite:
+its wheel and source distribution include the fixed `o200k_base` vocabulary used
+for Seldon token budgets and chunking. The runtime verifies its hash and constructs
+the encoding directly; it never downloads or repairs missing/corrupt tokenizer
+data. No network or writable cache is required for these operations. Optional
+GLiNER weights and their own tokenizer files still require advance preparation.
+See [third-party notices](THIRD_PARTY_NOTICES.md) and
+[asset provenance](seldon_runtime/data/provenance.json) for sources and license basis.
+The published dev1 installation commands above retain their original prerequisites.
+
 ## Run a Function locally
 
 Only activated, locally eligible v3/v4 revisions can be loaded. Hosted-only models,
@@ -132,8 +142,14 @@ a development environment with `python -m pip install '.[schema]'` followed by
 `python -m scripts.export_artifact_schema`. CI checks the committed schema using
 that generator's `--check` mode, independently of the runtime compatibility matrix.
 
-The manifest freezes the compiler version, exact runtime version (`0.1.1.dev1`),
-optimizer contract (v1–v8), evaluation semantics, instruction envelope, conditional
+The manifest freezes the compiler version and an explicit runtime version. New
+exports target the current producer version (`0.1.1.dev2` in this unreleased
+candidate). The dev2 reader accepts the reviewed set `0.1.1.dev1` and `0.1.1.dev2`;
+original dev1 manifests retain their pin and hashes. This packaging fix preserves
+token and plan semantics. dev0 and future versions are rejected until explicitly
+reviewed; there is no version-prefix or range-based compatibility inference.
+The manifest also freezes the optimizer contract (v1–v8), evaluation semantics,
+instruction envelope, conditional
 permission, plan/spec hashes, model requirements and a small evidence summary.
 `manifest_digest` is the canonical runtime `digest` of all raw manifest fields
 except `manifest_digest`. Plan/spec digests use their validated model `.digest`.

@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seldon-runtime"
-version = "0.1.1.dev1"
+version = "0.1.1.dev2"
 description = "Standalone Seldon Functions interpreter and local execution client"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2.2", "jsonschema>=4.21", "tiktoken>=0.7"]
 
@@ -23,6 +23,9 @@ schema = ["pydantic==2.14.4"]
 
 [tool.setuptools]
 packages = ["seldon_runtime"]
+
+[tool.setuptools.package-data]
+seldon_runtime = ["data/*.tiktoken", "data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

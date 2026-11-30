@@ -11,7 +11,9 @@ float serialization) fail loudly. Run from outside the source tree:
 import asyncio
 import importlib
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -86,4 +88,14 @@ def main(modules_file: str, plans_dir: str, goldens_file: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:4]))
+
+    def deny_network(event, args):
+        if event in {"socket.connect", "socket.getaddrinfo", "socket.bind"}:
+            raise AssertionError("unexpected_runtime_probe_network")
+
+    # This fresh installed-artifact process must not inherit a developer cache.
+    with tempfile.TemporaryDirectory() as cache:
+        os.environ["TIKTOKEN_CACHE_DIR"] = str(Path(cache) / "tiktoken")
+        os.environ["DATA_GYM_CACHE_DIR"] = str(Path(cache) / "data-gym")
+        sys.addaudithook(deny_network)
+        sys.exit(main(*sys.argv[1:4]))

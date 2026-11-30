@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.1.dev2 — unreleased
+
+- Bundle the immutable o200k_base rank data and construct its encoding locally.
+  Token budgets and both historical/UTF-8 chunk boundaries previously depended on
+  tiktoken downloading a rank file on first use; a warm developer cache concealed
+  failures in isolated installations. No runtime download, ambient cache, or writable
+  tokenizer directory is now needed. The rank hash, regex, special tokens and all
+  existing token estimation policies remain unchanged.
+- Record upstream code licenses, asset provenance and the lack of a separately
+  stated Azure asset license in THIRD_PARTY_NOTICES.md. Corrupt or missing packaged
+  tokenizer data fails closed; it never triggers a replacement download.
+- Pin newly exported standalone manifests to runtime `0.1.1.dev2`. The reader
+  explicitly accepts both `0.1.1.dev1` and `0.1.1.dev2`: dev2 changes tokenizer
+  delivery, preserving dev1 token and plan semantics. Original dev1 manifests
+  remain immutable and executable without rewriting hashes. dev0 and unreviewed
+  future versions remain rejected; compatibility is not inferred from a range.
+- Add frozen pre-change token/chunk vectors and cold-cache, network-denied
+  subprocess checks. Release wheel/sdist probes now forbid socket/DNS calls and
+  supply empty cache directories. Optional model weights remain separately prepared.
+
 ## 0.1.1.dev1 — published 2026-11-30
 
 Published through [Runtime Publish](https://github.com/Deep-Insight-Labs/seldon-runtime/actions/runs/46391393622)

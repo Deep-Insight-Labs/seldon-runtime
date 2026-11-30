@@ -405,3 +405,27 @@ def test_runtime_contract_version_and_public_schema_accept_fixture():
     published = json.loads(schema.read_text())
     Draft202012Validator.check_schema(published)
     Draft202012Validator(published).validate(manifest())
+
+
+def test_original_dev1_artifact_remains_executable():
+    from pathlib import Path
+
+    fixture = Path(__file__).parent / "fixtures/compiler-artifact-dev1"
+    value = json.loads((fixture / "manifest.json").read_text())
+    assert value["runtime_version"] == "0.1.1.dev1"
+    artifact = load_artifact(fixture)
+    assert artifact.manifest.runtime_version == "0.1.1.dev1"
+    calls = []
+    result = asyncio.run(
+        artifact.run({"text": "positive"}, bindings={"custom": binding(value, calls)})
+    )
+    assert result.output == {"label": "positive"}
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("version", ["0.1.1.dev0", "0.1.1.dev3", "0.1.1", "0.1.2.dev0"])
+def test_unreviewed_runtime_versions_remain_rejected(tmp_path, version):
+    value = manifest()
+    value["runtime_version"] = version
+    with pytest.raises(ArtifactError, match="artifact_invalid"):
+        load_artifact(write(tmp_path, seal(value)))

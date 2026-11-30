@@ -1576,7 +1576,10 @@
       "type": "string"
     },
     "runtime_version": {
-      "const": "0.1.1.dev1",
+      "enum": [
+        "0.1.1.dev1",
+        "0.1.1.dev2"
+      ],
       "title": "Runtime Version",
       "type": "string"
     },

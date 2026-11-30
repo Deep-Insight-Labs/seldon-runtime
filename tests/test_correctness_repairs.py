@@ -4,13 +4,13 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
-import tiktoken
 
 from seldon_runtime.contracts import FunctionSpec, Plan
 from seldon_runtime.executor import execute
 from seldon_runtime.gliner_normalize import request
 from seldon_runtime.output_budget import resolve
 from seldon_runtime.semantic import _token_chunk_spans, _token_pieces, kernel
+from seldon_runtime.tokenizer import o200k_base
 
 BOUNDARY = "utf8-v2"
 POLICY = "context_measured_v3"
@@ -51,7 +51,7 @@ def resolved(value, endpoint, policy=POLICY):
 def test_utf8_chunks_obey_token_budget_with_complete_source_coverage(text):
     config = {"size": 1024, "overlap": 128, "unit": "tokens", "token_boundary": BOUNDARY}
     chunks = kernel("chunk_text", [text], config)
-    encoding = tiktoken.get_encoding("o200k_base")
+    encoding = o200k_base()
     assert 1 < len(chunks) <= 16
     assert chunks[0]["start"] == 0 and chunks[-1]["end"] == len(text)
     assert all(chunk["text"] == text[chunk["start"] : chunk["end"]] for chunk in chunks)

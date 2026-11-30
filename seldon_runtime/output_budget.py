@@ -67,10 +67,10 @@ def assumed_token_count(value) -> int:
     """Upper estimate of provider tokens for ``value`` using ``o200k_base``."""
     import math
 
-    import tiktoken
+    from .tokenizer import o200k_base
 
     text = value if isinstance(value, str) else canonical(value)
-    counted = len(tiktoken.get_encoding("o200k_base").encode(text))
+    counted = len(o200k_base().encode(text))
     return math.ceil(counted * ASSUMED_TOKEN_MARGIN) + ASSUMED_TOKEN_PAD
 
 

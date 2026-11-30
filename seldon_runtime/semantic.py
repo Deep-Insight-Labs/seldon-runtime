@@ -426,9 +426,9 @@ def _char_chunk_spans(text, size, overlap):
 
 
 def _token_pieces(text, *, token_boundary=None):
-    import tiktoken
+    from .tokenizer import o200k_base
 
-    enc = tiktoken.get_encoding("o200k_base")
+    enc = o200k_base()
     if token_boundary == TOKEN_BOUNDARY_UTF8_V2:
         # A tokenizer token may contain only part of a UTF-8 character.
         return [enc.decode_single_token_bytes(token) for token in enc.encode(text)]
@@ -464,7 +464,7 @@ def _utf8_token_chunk_spans(text, size, overlap, pieces, limit):
     """Count real tokens, cutting only where token and UTF-8 boundaries coincide."""
     from bisect import bisect_right
 
-    import tiktoken
+    from .tokenizer import o200k_base
 
     if not text:
         return [(0, 0)]
@@ -481,7 +481,7 @@ def _utf8_token_chunk_spans(text, size, overlap, pieces, limit):
             boundaries.append((index + 1, byte_offsets[encoded_offset]))
     token_offsets = [token for token, _ in boundaries]
     spans, start_index = [], 0
-    encoding = tiktoken.get_encoding("o200k_base")
+    encoding = o200k_base()
     while start_index < len(boundaries) - 1:
         start_token, start = boundaries[start_index]
         end_index = bisect_right(token_offsets, start_token + size) - 1
