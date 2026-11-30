@@ -5,15 +5,18 @@ for eligible Seldon Functions. The package name is **`seldon-runtime`**, and the
 Python import is `seldon_runtime`. This project is separate from SeldonIO.
 
 A single generic runtime executes authorized Function bundles on your hardware.
-Optimization and hosted comparison happen on Seldon. The runtime contains no
+Compile with the public [Seldon Compiler](https://github.com/Deep-Insight-Labs/seldon-compiler)
+or use a private Seldon deployment. The runtime contains no
 optimizer, billing service, dashboard or server infrastructure. Its first local
 model adapter uses pinned GLiNER2 open weights for extraction and classification.
 
 The current preview, [`0.1.1.dev2`](https://pypi.org/project/seldon-runtime/0.1.1.dev2/),
 is available on PyPI. Hosted bundle execution requires a Seldon deployment with
 bundle delivery enabled for your workspace. The separate standalone artifact reader
-uses caller-supplied model bindings without a Seldon service; its compiler exporter
-is still in development.
+uses caller-supplied model bindings without a Seldon service. The public compiler
+CLI can compile Functions, produce comparison reports and explicitly export
+selected artifacts today; it requires no platform account. This standalone path is separate from hosted Runner bundle
+eligibility and fallback.
 
 ## Install
 
