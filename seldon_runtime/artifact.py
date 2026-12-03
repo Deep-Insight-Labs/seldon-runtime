@@ -16,18 +16,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .contracts import FunctionSpec, Plan, digest
 from .executor import Execution, execute
+from .native_adapter import native_request, validate_native_config, validate_native_model
+from .native_schema import NATIVE_CONTRACT_ERRORS
 from .output_budget import resolve
 from .program_validation import validate_program
 from .provider_error import ProviderError
 
 MAX_ARTIFACT_BYTES = 2 * 1024 * 1024
-RUNTIME_VERSION = "0.1.1.dev2"
+RUNTIME_VERSION = "0.1.1.dev3"
 _SHA256 = r"^[0-9a-f]{64}$"
-Capability = Literal["chat", "structured_output", "tools"]
+Capability = Literal["chat", "structured_output", "tools", "choice", "extract"]
 OptimizerContract = Literal[
     "optimizer-correctness-v1",
     "optimizer-correctness-v2",
@@ -51,11 +53,25 @@ class _Data(BaseModel):
 class ModelRequirements(_Data):
     """Execution capabilities, not endpoint discovery or proof of model quality."""
 
-    protocol: Literal["openai-chat-completions"]
+    protocol: Literal["openai-chat-completions", "fastino_gliner", "system_one"]
     capabilities: tuple[Capability, ...] = Field(min_length=1, max_length=3)
     context_length: int = Field(strict=True, ge=1, le=100_000_000)
     max_output_tokens: int = Field(strict=True, ge=1, le=10_000_000)
     revision: str | None = Field(max_length=256)
+    upstream_model: str | None = Field(default=None, min_length=1, max_length=256)
+    native_modes: tuple[Literal["legacy", "pairs", "spans", "records"], ...] = ()
+    native_answers: tuple[Literal["choice", "boolean", "noul", "score"], ...] = ()
+    native_max_levels: int = Field(default=10, strict=True, ge=2, le=10)
+    native_profile: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def valid_native_contract(self):
+        validate_native_model(self)
+        return self
+
+    @property
+    def upstream_model_name(self):
+        return self.upstream_model
 
 
 class Evidence(_Data):
@@ -70,8 +86,8 @@ class ArtifactManifest(_Data):
     version: Literal["compiler-artifact-v1"]
     compiler_version: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9.+_-]+$")
     # Explicit reviewed reader compatibility, never a version-prefix/range guess.
-    # dev2 changes asset delivery only; dev1's token and plan semantics are frozen.
-    runtime_version: Literal["0.1.1.dev1", "0.1.1.dev2"]
+    # dev3 adds explicit native bindings; older artifacts retain their restrictions.
+    runtime_version: Literal["0.1.1.dev1", "0.1.1.dev2", "0.1.1.dev3"]
     optimizer_contract_version: OptimizerContract
     instruction_envelope: Literal["instruction-envelope-v1"] | None
     conditional: bool = Field(strict=True)
@@ -124,6 +140,8 @@ def _required_capabilities(plan: Plan, spec: FunctionSpec) -> dict[str, set[str]
     for step in plan.steps:
         if step.op == "llm":
             add(step.model, calls[step.call], output_schema=step.output_schema)
+        elif step.op in {"choice", "extract"}:
+            required.setdefault(step.model, set()).add(step.op)
     if plan.fallback:
         for call in spec.calls:
             add(call.model, call)
@@ -141,11 +159,13 @@ def _parse(data: bytes) -> ArtifactManifest:
         if raw.get("spec", {}).get("reference_binding") is not None:
             raise ValueError
         if any(
-            step.get("op") in {"generated_kernel", "choice", "extract"}
-            for step in raw.get("plan", {}).get("steps", [])
+            step.get("op") == "generated_kernel" for step in raw.get("plan", {}).get("steps", [])
         ):
             raise ValueError
         manifest = ArtifactManifest.model_validate(raw)
+        native = [step for step in manifest.plan.steps if step.op in {"choice", "extract"}]
+        if native and manifest.runtime_version != RUNTIME_VERSION:
+            raise ValueError
         if (
             digest({k: v for k, v in raw.items() if k != "manifest_digest"})
             != manifest.manifest_digest
@@ -178,6 +198,8 @@ def _parse(data: bytes) -> ArtifactManifest:
                 raise ValueError
             if len(set(model.capabilities)) != len(model.capabilities):
                 raise ValueError
+        for step in native:
+            validate_native_config(manifest.models[step.model], step.op, step.config)
         return manifest
     except ArtifactError:
         raise
@@ -196,6 +218,11 @@ def _bindings(manifest, bindings):
         if not isinstance(actual, ModelRequirements) or (
             actual.protocol != required.protocol
             or actual.revision != required.revision
+            or actual.upstream_model != required.upstream_model
+            or actual.native_profile != required.native_profile
+            or actual.native_max_levels != required.native_max_levels
+            or not set(required.native_modes) <= set(actual.native_modes)
+            or not set(required.native_answers) <= set(actual.native_answers)
             or actual.context_length < required.context_length
             # Omitted max_tokens preserves endpoint-default behavior, so an
             # enlarged endpoint output ceiling cannot silently enlarge the bound.
@@ -233,18 +260,21 @@ class Artifact:
 
         async def provider(model, payload):
             required = manifest.models[model]
-            needed = {"chat"}
-            if payload.get("tools"):
+            primitive = payload.get("primitive")
+            needed = {primitive["kind"]} if isinstance(primitive, dict) else {"chat"}
+            if not primitive and payload.get("tools"):
                 needed.add("tools")
-            if payload.get("response_format"):
+            if not primitive and payload.get("response_format"):
                 needed.add("structured_output")
-            if "primitive" in payload or not needed <= set(required.capabilities):
+            if not needed <= set(required.capabilities):
                 raise ArtifactError("model_capability_mismatch")
+            if primitive:
+                native_request(required, payload)
             bounded, _, _ = resolve(
                 payload,
                 required,
                 manifest.spec.output_token_policy,
-                body=lambda value, _: value,
+                body=lambda value, _: native_request(required, value)[1] if primitive else value,
                 estimator_for=lambda _: None,
             )
             try:
@@ -275,6 +305,10 @@ class Artifact:
                     upstream_status=429 if exc.upstream_status == 429 else None,
                     provider_dispatched=exc.provider_dispatched,
                 ) from None
+            except ValueError as exc:
+                if str(exc) in NATIVE_CONTRACT_ERRORS | {"invalid_provider_output"}:
+                    raise ValueError(str(exc)) from None
+                raise ArtifactError("execution_failed") from None
             except Exception:
                 raise ArtifactError("execution_failed") from None
 
@@ -297,7 +331,12 @@ class Artifact:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            safe = {"token_limit", "context_unverified", "output_schema", "invalid_provider_output"}
+            safe = NATIVE_CONTRACT_ERRORS | {
+                "token_limit",
+                "context_unverified",
+                "output_schema",
+                "invalid_provider_output",
+            }
             code = (
                 str(exc) if isinstance(exc, ValueError) and str(exc) in safe else "execution_failed"
             )

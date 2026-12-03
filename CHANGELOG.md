@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1.dev3 — unreleased
+
+- Accept native System One `choice` and Fastino GLiNER `extract` plans in standalone
+  compiler artifacts. The old artifact boundary rejected these operations even
+  though the interpreter already executed them for hosted bundles.
+- Freeze native protocol, upstream model/revision, modes, answer types and host
+  wire profile in artifact requirements; validate them against both plan operations
+  and caller bindings before dispatch. Reuse GLiNER normalization and the extracted
+  System One wire implementation; generated kernels remain unsupported.
+- Require dev3 for native manifests while keeping original dev1/dev2 chat artifacts
+  readable without mutation. Regenerate the public artifact schema.
+- Add nonconstant classification and grounded-span artifact execution tests with
+  deterministic provider callbacks, and rejection coverage for mode/identity/profile
+  mismatches. This does not qualify live providers, publish a release or change hosted
+  bundle eligibility/refresh behavior.
+
 ## 0.1.1.dev2 — published 2026-11-30
 
 Published revision `5d30a44` through [Runtime Publish](https://github.com/Deep-Insight-Labs/seldon-runtime/actions/runs/46427361111):

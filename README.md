@@ -18,6 +18,10 @@ CLI can compile Functions, produce comparison reports and explicitly export
 selected artifacts today; it requires no platform account. This standalone path is separate from hosted Runner bundle
 eligibility and fallback.
 
+The source checkout targets **0.1.1.dev3 (unreleased)**, adding standalone native
+artifact bindings. Install this checkout with `python -m pip install .` to use
+that capability; the published dev2 package does not accept native artifacts.
+
 ## Install
 
 Python 3.11 or later is required. The base interpreter uses Pydantic, jsonschema
@@ -131,8 +135,8 @@ Always close the runner to stop background tasks and attempt a bounded flush.
 
 The separate compiler-artifact reader executes locally compiled user-owned plans.
 It does not use `Runner.load`, hosted Function IDs, a Seldon API key, refresh or
-telemetry. The reader is included in the published preview; a public compiler/exporter
-is not yet available. The existing hosted-bundle instructions above remain unchanged.
+telemetry. The public compiler CLI produces these artifacts. The existing
+hosted-bundle instructions above remain unchanged.
 
 An export directory contains one `manifest.json`, at most 2 MiB. Plan and spec are
 inline; no file paths, URLs, credentials or executable Python are supported. The
@@ -145,10 +149,10 @@ a development environment with `python -m pip install '.[schema]'` followed by
 that generator's `--check` mode, independently of the runtime compatibility matrix.
 
 The manifest freezes the compiler version and an explicit runtime version. New
-exports target the current runtime version (`0.1.1.dev2`). The dev2 reader accepts
-the reviewed set `0.1.1.dev1` and `0.1.1.dev2`; original dev1 manifests retain their
-pin and hashes. This packaging fix preserves
-token and plan semantics. dev0 and future versions are rejected until explicitly
+exports target the source runtime version (`0.1.1.dev3`). Its reader accepts
+the reviewed set `0.1.1.dev1`, `0.1.1.dev2` and `0.1.1.dev3`; original manifests retain
+their pin and hashes. Native artifacts must declare dev3; older runtime contracts
+remain chat/deterministic-only. dev0 and future versions are rejected until explicitly
 reviewed; there is no version-prefix or range-based compatibility inference.
 The manifest also freezes the optimizer contract (v1–v8), evaluation semantics,
 instruction envelope, conditional
@@ -185,16 +189,30 @@ policy before invoking a provider; your transport still owns TLS, credential ori
 binding, response-size limits and protocol decoding. Known transport failures use
 `ProviderError`; untyped failures stop without automatic fallback or retry.
 
-This initial handoff supports OpenAI-compatible chat steps and supported deterministic
-operators, including versioned chunking/conditional graphs. Native `choice`/`extract`
-adapters and research `generated_kernel` steps are explicitly rejected. A model
+The source dev3 handoff supports OpenAI-compatible chat, native `choice`/`extract`
+and deterministic operators, including versioned chunking/conditional graphs.
+Native bindings declare `protocol="system_one"` with `capabilities=("choice",)` or
+`protocol="fastino_gliner"` with `capabilities=("extract",)`, a nonempty `upstream_model`
+and `revision`, and explicit `native_modes`. Supported modes are `legacy`/`pairs`
+for System One and `legacy`/`spans`/`records` for GLiNER. System One also declares
+`native_answers` (`choice`, `boolean`, `noul`, `score`) and `native_max_levels` (2–10).
+`native_profile` carries only the host's reviewed wire-shape options under `host`;
+it cannot carry endpoints or credentials. These identities must match the caller's
+binding; unsupported operations and modes fail before provider dispatch.
+
+The runtime supplies `native_adapter.native_request(model, payload)` and
+`normalize_native(model, payload, raw)` for transports. The binding still returns
+normalized output and owns its HTTP or local-model execution; the artifact never
+downloads model weights or contacts an endpoint on its own. Context fitting uses
+the native wire body and the frozen output policy, including GLiNER encoder rules.
+Research `generated_kernel` steps remain explicitly rejected. A model
 revision is an operator-supplied identity, not proof of immutable upstream weights.
 Artifacts may contain sensitive prompts/spec text. Digest checks detect corruption,
 not malicious replacement of both the content and its digest; trust the producer
 separately. Linux/macOS filesystem APIs are used; Windows is not qualified.
 
 The standalone fixture in `tests/fixtures/compiler-artifact` is generated from the
-runtime test factory, pending a real compiler producer. Installed wheel/sdist probes
+runtime test factory. Installed wheel/sdist probes
 exercise its nonconstant execution through the real interpreter with a deterministic
 provider callback. They do not qualify a live model, compiler selection quality or
 the complete compiler-to-runtime lifecycle.

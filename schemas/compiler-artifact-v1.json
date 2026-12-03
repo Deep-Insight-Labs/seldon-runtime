@@ -771,7 +771,11 @@
       "description": "Execution capabilities, not endpoint discovery or proof of model quality.",
       "properties": {
         "protocol": {
-          "const": "openai-chat-completions",
+          "enum": [
+            "openai-chat-completions",
+            "fastino_gliner",
+            "system_one"
+          ],
           "title": "Protocol",
           "type": "string"
         },
@@ -780,7 +784,9 @@
             "enum": [
               "chat",
               "structured_output",
-              "tools"
+              "tools",
+              "choice",
+              "extract"
             ],
             "type": "string"
           },
@@ -812,6 +818,60 @@
             }
           ],
           "title": "Revision"
+        },
+        "upstream_model": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Upstream Model"
+        },
+        "native_modes": {
+          "default": [],
+          "items": {
+            "enum": [
+              "legacy",
+              "pairs",
+              "spans",
+              "records"
+            ],
+            "type": "string"
+          },
+          "title": "Native Modes",
+          "type": "array"
+        },
+        "native_answers": {
+          "default": [],
+          "items": {
+            "enum": [
+              "choice",
+              "boolean",
+              "noul",
+              "score"
+            ],
+            "type": "string"
+          },
+          "title": "Native Answers",
+          "type": "array"
+        },
+        "native_max_levels": {
+          "default": 10,
+          "maximum": 10,
+          "minimum": 2,
+          "title": "Native Max Levels",
+          "type": "integer"
+        },
+        "native_profile": {
+          "additionalProperties": true,
+          "title": "Native Profile",
+          "type": "object"
         }
       },
       "required": [
@@ -1578,7 +1638,8 @@
     "runtime_version": {
       "enum": [
         "0.1.1.dev1",
-        "0.1.1.dev2"
+        "0.1.1.dev2",
+        "0.1.1.dev3"
       ],
       "title": "Runtime Version",
       "type": "string"

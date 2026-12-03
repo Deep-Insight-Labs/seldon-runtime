@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seldon-runtime"
-version = "0.1.1.dev2"
+version = "0.1.1.dev3"
 description = "Standalone Seldon Functions interpreter and local execution client"
 readme = "README.md"
 license = "Apache-2.0"

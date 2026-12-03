@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import pytest
+from pydantic import ValidationError
 
 from seldon_runtime import __version__
 from seldon_runtime.artifact import (
@@ -184,7 +185,7 @@ def test_incompatible_caller_bindings_fail_before_dispatch(tmp_path, change):
     artifact = load_artifact(write(tmp_path, value))
     change(value["models"]["custom"])
     calls = []
-    with pytest.raises(ArtifactError):
+    with pytest.raises((ArtifactError, ValidationError)):
         asyncio.run(artifact.run({"text": "positive"}, bindings={"custom": binding(value, calls)}))
     assert calls == []
 
@@ -423,7 +424,7 @@ def test_original_dev1_artifact_remains_executable():
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("version", ["0.1.1.dev0", "0.1.1.dev3", "0.1.1", "0.1.2.dev0"])
+@pytest.mark.parametrize("version", ["0.1.1.dev0", "0.1.1.dev4", "0.1.1", "0.1.2.dev0"])
 def test_unreviewed_runtime_versions_remain_rejected(tmp_path, version):
     value = manifest()
     value["runtime_version"] = version
