@@ -4,6 +4,7 @@ templates
 tool_wire
 conditional
 semantic
+span_review
 executor
 components
 research_kernels

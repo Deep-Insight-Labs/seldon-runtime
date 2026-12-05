@@ -545,6 +545,7 @@ class FunctionSpec(Contract):
     template_syntax: Literal["python_format", "jinja_variables"] | None = None
     bindings: list[Binding] = Field(default_factory=list, max_length=64)
     output_schema: dict[str, Any]
+    reference_program: Plan | None = None
     evaluator: Literal["exact", "records", "decimal", "rubric"] = "exact"
     evaluation_pending: bool = False
     rubric: Rubric | None = None
@@ -566,6 +567,8 @@ class FunctionSpec(Contract):
             value.pop("evaluation", None)
         if self.input_schema is None:
             value.pop("input_schema", None)
+        if self.reference_program is None:
+            value.pop("reference_program", None)
         if self.preparation is None:
             value.pop("preparation", None)
         if self.template_syntax is None:
@@ -622,13 +625,49 @@ class FunctionSpec(Contract):
         ids = [c.id for c in self.calls]
         if len(set(ids)) != len(ids) or "input" in ids:
             raise ValueError("duplicate_call_id")
+        if self.reference_program is not None:
+            program = self.reference_program
+            if program.fallback:
+                raise ValueError("reference_program_has_fallback")
+            declared = {call.id: call for call in self.calls}
+            bound = []
+            for step in program.steps:
+                if step.op in {"generated_kernel", "choice", "extract"}:
+                    raise ValueError("unsupported_reference_operation")
+                if step.op == "llm":
+                    call = declared.get(step.call)
+                    if call is None or step.id != call.id or step.model != call.model:
+                        raise ValueError("reference_call_mismatch")
+                    if (
+                        step.instruction_mode != "original_call_ref"
+                        or step.prompt is not None
+                        or step.messages is not None
+                        or step.output_schema is not None
+                        or step.inputs
+                        or step.config
+                        or step.output_binding != "call"
+                        or step.over is not None
+                        or step.max_chunks is not None
+                    ):
+                        raise ValueError("reference_call_modified")
+                    bound.append(step.call)
+            if len(bound) != len(self.calls) or set(bound) != set(declared):
+                raise ValueError("reference_calls_incomplete")
+            from .program_validation import validate_program
+
+            validate_program(program, self)
         occupied = set()
         for binding in self.bindings:
             if binding.call not in ids:
                 raise ValueError("unknown_call")
             call = self.calls[ids.index(binding.call)]
             root, _ = reference(binding.source)
-            if root != "input" and root not in ids[: ids.index(binding.call)]:
+            prior_roots = ids[: ids.index(binding.call)]
+            if self.reference_program is not None:
+                steps = self.reference_program.steps
+                call_position = next(i for i, step in enumerate(steps) if step.call == binding.call)
+                prior_roots = [step.id for step in steps[:call_position]]
+            if root != "input" and root not in prior_roots:
                 raise ValueError("forward_reference")
             if binding.message >= len(call.messages):
                 raise ValueError("missing_message")
@@ -682,6 +721,10 @@ class Step(Contract):
         "merge_spans",
         "merge_records",
         "merge_labels",
+        "apply_span_decisions",
+        "ground_span_quotes",
+        "reconcile_span_candidates",
+        "encode_json",
     ]
     inputs: list[str] = Field(default_factory=list, max_length=32)
     config: dict[str, Any] = Field(default_factory=dict)
@@ -858,3 +901,31 @@ class Plan(Contract):
         elif learned > 3:
             raise ValueError("model_call_limit")
         return self
+
+
+def reference_plan(
+    spec: FunctionSpec,
+    *,
+    model_overrides: dict[str, str] | None = None,
+    version: str = "function-plan-v2",
+) -> Plan:
+    """Preserve declared workflow control and deterministic processing in every reader."""
+    overrides = model_overrides or {}
+    if not set(overrides) <= {call.id for call in spec.calls}:
+        raise ValueError("unknown_call")
+    if spec.reference_program is not None:
+        values = spec.reference_program.model_dump(mode="json")
+        for step in values["steps"]:
+            if step["op"] == "llm":
+                step["model"] = overrides.get(step["call"], step["model"])
+        return Plan.model_validate(values)
+    return Plan(
+        version=version,
+        steps=[
+            Step(id=call.id, op="llm", model=overrides.get(call.id, call.model), call=call.id)
+            for call in spec.calls
+        ],
+    )
+
+
+FunctionSpec.model_rebuild()

@@ -81,6 +81,31 @@ def main(modules_file: str, plans_dir: str, goldens_file: str) -> int:
         result = asyncio.run(artifact.run({"text": text}, bindings=bindings))
         assert result.output == {"label": text} and not result.fallback_used
     assert len(requests) == 2
+    reference = artifact_api.load_artifact(
+        Path(goldens_file).parent / "compiler-artifact-reference"
+    )
+    reference_requests = []
+
+    async def reference_provider(value):
+        reference_requests.append(value["messages"][0]["content"])
+        return {"value": "approved" if len(reference_requests) == 1 else "found"}
+
+    result = asyncio.run(
+        reference.run(
+            {"text": "Ada", "a/b": {"~c": "original"}},
+            bindings={
+                "original": artifact_api.RuntimeBinding(
+                    reference.manifest.models["original"], reference_provider
+                )
+            },
+        )
+    )
+    assert result.output == {
+        "validation": "approved",
+        "augmentation": "found",
+        "source": "original",
+    }
+    assert result.calls == 2 and reference_requests == ["validate Ada", "augment approved"]
     print(f"imported {len(names)} modules; checked {len(plans)} plans, {len(specs)} specs")
     if bad:
         print("DIGEST MISMATCH: " + ", ".join(bad))

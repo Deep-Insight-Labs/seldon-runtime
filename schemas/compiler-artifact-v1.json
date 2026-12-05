@@ -674,6 +674,17 @@
           "title": "Output Schema",
           "type": "object"
         },
+        "reference_program": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Plan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "evaluator": {
           "default": "exact",
           "enum": [
@@ -1410,7 +1421,11 @@
             "project_records",
             "merge_spans",
             "merge_records",
-            "merge_labels"
+            "merge_labels",
+            "apply_span_decisions",
+            "ground_span_quotes",
+            "reconcile_span_candidates",
+            "encode_json"
           ],
           "title": "Op",
           "type": "string"
@@ -1639,7 +1654,8 @@
       "enum": [
         "0.1.1.dev1",
         "0.1.1.dev2",
-        "0.1.1.dev3"
+        "0.1.1.dev3",
+        "0.1.1.dev4"
       ],
       "title": "Runtime Version",
       "type": "string"

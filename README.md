@@ -18,8 +18,8 @@ CLI can compile Functions, produce comparison reports and explicitly export
 selected artifacts today; it requires no platform account. This standalone path is separate from hosted Runner bundle
 eligibility and fallback.
 
-The source checkout targets **0.1.1.dev3 (unreleased)**, adding standalone native
-artifact bindings. Install this checkout with `python -m pip install .` to use
+The source checkout targets **0.1.1.dev4 (unreleased)**, adding declared reference
+workflows alongside standalone native artifact bindings. Install this checkout with `python -m pip install .` to use
 that capability; the published dev2 package does not accept native artifacts.
 
 ## Install
@@ -149,9 +149,9 @@ a development environment with `python -m pip install '.[schema]'` followed by
 that generator's `--check` mode, independently of the runtime compatibility matrix.
 
 The manifest freezes the compiler version and an explicit runtime version. New
-exports target the source runtime version (`0.1.1.dev3`). Its reader accepts
-the reviewed set `0.1.1.dev1`, `0.1.1.dev2` and `0.1.1.dev3`; original manifests retain
-their pin and hashes. Native artifacts must declare dev3; older runtime contracts
+exports target the source runtime version (`0.1.1.dev4`). Its reader accepts
+the reviewed set `0.1.1.dev1`, `0.1.1.dev2`, `0.1.1.dev3` and `0.1.1.dev4`; original manifests retain
+their pin and hashes. Native artifacts require dev3 or dev4; older runtime contracts
 remain chat/deterministic-only. dev0 and future versions are rejected until explicitly
 reviewed; there is no version-prefix or range-based compatibility inference.
 The manifest also freezes the optimizer contract (v1–v8), evaluation semantics,
@@ -189,7 +189,7 @@ policy before invoking a provider; your transport still owns TLS, credential ori
 binding, response-size limits and protocol decoding. Known transport failures use
 `ProviderError`; untyped failures stop without automatic fallback or retry.
 
-The source dev3 handoff supports OpenAI-compatible chat, native `choice`/`extract`
+The source dev4 handoff supports OpenAI-compatible chat, native `choice`/`extract`
 and deterministic operators, including versioned chunking/conditional graphs.
 Native bindings declare `protocol="system_one"` with `capabilities=("choice",)` or
 `protocol="fastino_gliner"` with `capabilities=("extract",)`, a nonempty `upstream_model`
@@ -274,3 +274,43 @@ No stored registry token is required. Registry versions are immutable.
 Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Optional GLiNER2 code and
 downloaded weights retain their own upstream licenses. The release is scoped to
 this repository; it does not license the separately operated Seldon service.
+
+## Declared reference workflows
+
+An optional `FunctionSpec.reference_program` supplies the existing workflow as a
+bounded `Plan`. Use it when the reference performs deterministic processing or
+conditional execution around its saved LLM calls. Without it, reference execution
+remains the ordered saved calls and returns the last result. Omitted or null programs
+preserve existing source serialization and digests.
+
+Each saved call must appear exactly once statically, with its original call ID,
+model and request; branches may skip a call at execution time. The program may use
+the existing deterministic operators and forward-only branch/merge/return nodes,
+within the existing step limits. Generated kernels, native model steps, added paid
+calls, altered prompts/configuration and reference fallback are rejected. Input and
+intermediate JSON pointers are validated using the existing program/schema rules.
+
+For example, two saved calls can finish with an `object` step whose `inputs` are
+`["validate#", "augment#"]` and whose `config` is
+`{"fields": ["validation", "augmentation"]}`. This returns both results without
+another model request. A downstream deterministic operator can instead produce the
+final domain output. The final value must satisfy the Function's output schema.
+
+The compiler's direct substitutions preserve this exact graph and replace only
+LLM models. Explicit failure fallback executes the complete declared reference,
+including its original branching and output processing. Both selected and reference
+graphs must satisfy frozen conditional/chunking permissions before execution.
+Artifacts containing `reference_program` require runtime dev4; older readers fail
+closed rather than discard workflow behavior. Existing dev1/dev2 chat and dev3
+native artifacts remain readable with their original version pins and hashes.
+
+The v7 component registry additionally exposes bounded `apply_span_decisions`,
+`ground_span_quotes`, `reconcile_span_candidates`, and `encode_json` kernels.
+Span decisions operate on authoritative source coordinates. Quotation grounding
+retains every exact contextual occurrence and exposes failures for conditional
+repair; raw model responses cannot supply trusted provenance. Reconcile all
+stage claims together before resolving overlaps. Missing configured response
+collections default to empty; explicit nulls and invalid types fail.
+`encode_json` emits standard JSON spacing, supports explicit field order, and
+bounds depth, node count, collection sizes and UTF-8 output bytes. These kernels
+require the dev4 artifact reader and are hidden from historical compiler registries.

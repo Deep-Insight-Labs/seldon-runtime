@@ -247,3 +247,10 @@ def test_system_one_answer_types_and_envelope():
             },
         },
     ) == {"accept": True, "level": "high"}
+
+
+def test_previous_dev3_native_artifact_remains_readable(tmp_path):
+    value = native_manifest()
+    value["runtime_version"] = "0.1.1.dev3"
+    loaded = load_artifact(write(tmp_path, seal(value)))
+    assert loaded.manifest.runtime_version == "0.1.1.dev3"

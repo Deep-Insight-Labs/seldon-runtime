@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.1.dev4 — unreleased
+
+- Add optional data-only `FunctionSpec.reference_program` for existing multi-call
+  workflows with deterministic final processing and bounded conditional execution.
+  A single central reference-plan constructor preserves the complete graph for
+  compiler reference/direct candidates and runtime failure fallback; previously
+  each path rebuilt bare LLM steps and lost application output assembly.
+- Preserve exact saved requests and existing step/call limits. Reject altered
+  prompts, extra paid calls, native/generated reference steps and recursive fallback.
+  Apply frozen graph permissions to the reference even when the selected plan is simple.
+- Require a dev4 artifact reader when the new field is present; retain old source
+  digests and dev1/dev2 chat/dev3 native artifact compatibility. Regenerate the schema.
+- Add dependency, pointer, conditional skip, fallback and installed-artifact probes.
+  This change does not publish a package or qualify a live provider.
+
+- Add source-grounded span decisions, contextual quotation grounding, combined
+  overlap reconciliation and bounded ordered JSON serialization for complete
+  reference workflows. Raw response quotation metadata cannot grant trusted
+  provenance. Historical runtime versions cannot claim support for these kernels.
+
 ## 0.1.1.dev3 — unreleased
 
 - Accept native System One `choice` and Fastino GLiNER `extract` plans in standalone

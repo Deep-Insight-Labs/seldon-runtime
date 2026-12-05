@@ -424,9 +424,24 @@ def test_original_dev1_artifact_remains_executable():
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("version", ["0.1.1.dev0", "0.1.1.dev4", "0.1.1", "0.1.2.dev0"])
+@pytest.mark.parametrize("version", ["0.1.1.dev0", "0.1.1.dev5", "0.1.1", "0.1.2.dev0"])
 def test_unreviewed_runtime_versions_remain_rejected(tmp_path, version):
     value = manifest()
     value["runtime_version"] = version
+    with pytest.raises(ArtifactError, match="artifact_invalid"):
+        load_artifact(write(tmp_path, seal(value)))
+
+
+def test_span_review_operator_requires_its_reader_even_without_reference_program(tmp_path):
+    value = manifest()
+    value["plan"]["steps"].append({"id": "encoded", "op": "encode_json", "inputs": ["answer#"]})
+    value["plan"]["steps"].append(
+        {"id": "assembled", "op": "object", "inputs": ["encoded#"], "config": {"fields": ["label"]}}
+    )
+    spec = FunctionSpec.model_validate(value["spec"])
+    plan = Plan.model_validate(value["plan"])
+    value.update(spec_digest=spec.digest, plan_digest=plan.digest)
+    load_artifact(write(tmp_path, seal(value)))
+    value["runtime_version"] = "0.1.1.dev3"
     with pytest.raises(ArtifactError, match="artifact_invalid"):
         load_artifact(write(tmp_path, seal(value)))

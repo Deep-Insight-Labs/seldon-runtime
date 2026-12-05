@@ -134,4 +134,6 @@ def validate_program(plan, spec):
         if step.over:
             produced = {"type": "array", "maxItems": 32, "items": {"type": "object"}}
         schemas[step.id] = produced
+        if spec.reference_program is not None and not conditional:
+            completed[step.id] = step.id
     return plan
