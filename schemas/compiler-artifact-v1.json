@@ -33,6 +33,122 @@
       "title": "Binding",
       "type": "object"
     },
+    "CompareCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Predicate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "compare",
+          "title": "Kind",
+          "type": "string"
+        },
+        "left": {
+          "title": "Left",
+          "type": "string"
+        },
+        "right": {
+          "title": "Right",
+          "type": "string"
+        },
+        "operator": {
+          "default": "eq",
+          "enum": [
+            "eq",
+            "ne",
+            "lt",
+            "le",
+            "gt",
+            "ge"
+          ],
+          "title": "Operator",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "left",
+        "right"
+      ],
+      "title": "CompareCheck",
+      "type": "object"
+    },
+    "DecimalTotalCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Predicate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "decimal_total",
+          "title": "Kind",
+          "type": "string"
+        },
+        "items": {
+          "title": "Items",
+          "type": "string"
+        },
+        "amount": {
+          "default": "",
+          "title": "Amount",
+          "type": "string"
+        },
+        "total": {
+          "title": "Total",
+          "type": "string"
+        },
+        "tolerance": {
+          "default": "0",
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Tolerance",
+          "type": "string"
+        },
+        "max_items": {
+          "default": 1000,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Max Items",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "items",
+        "total"
+      ],
+      "title": "DecimalTotalCheck",
+      "type": "object"
+    },
     "EvaluationCheck": {
       "additionalProperties": false,
       "description": "Configuration of bounded built-in checks, never generated executable code.",
@@ -575,6 +691,65 @@
       "title": "Evidence",
       "type": "object"
     },
+    "ForeignKeyCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Predicate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "foreign_key",
+          "title": "Kind",
+          "type": "string"
+        },
+        "items": {
+          "title": "Items",
+          "type": "string"
+        },
+        "key": {
+          "default": "",
+          "title": "Key",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "target_key": {
+          "default": "",
+          "title": "Target Key",
+          "type": "string"
+        },
+        "max_items": {
+          "default": 1000,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Max Items",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "items",
+        "target"
+      ],
+      "title": "ForeignKeyCheck",
+      "type": "object"
+    },
     "FunctionSpec": {
       "additionalProperties": false,
       "properties": {
@@ -634,6 +809,17 @@
           ],
           "default": null,
           "title": "Input Schema"
+        },
+        "input_checks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InputChecks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "wire_mode": {
           "default": "messages",
@@ -749,6 +935,134 @@
         "output_schema"
       ],
       "title": "FunctionSpec",
+      "type": "object"
+    },
+    "InputChecks": {
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": "input-checks-v1",
+          "default": "input-checks-v1",
+          "title": "Version",
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "compare": "#/$defs/CompareCheck",
+                "decimal_total": "#/$defs/DecimalTotalCheck",
+                "foreign_key": "#/$defs/ForeignKeyCheck",
+                "length": "#/$defs/LengthCheck",
+                "spans": "#/$defs/SpanCheck",
+                "unique": "#/$defs/UniqueCheck"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/SpanCheck"
+              },
+              {
+                "$ref": "#/$defs/UniqueCheck"
+              },
+              {
+                "$ref": "#/$defs/ForeignKeyCheck"
+              },
+              {
+                "$ref": "#/$defs/CompareCheck"
+              },
+              {
+                "$ref": "#/$defs/LengthCheck"
+              },
+              {
+                "$ref": "#/$defs/DecimalTotalCheck"
+              }
+            ]
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Checks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "checks"
+      ],
+      "title": "InputChecks",
+      "type": "object"
+    },
+    "LengthCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Predicate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "length",
+          "title": "Kind",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "unit": {
+          "default": "items",
+          "enum": [
+            "items",
+            "codepoints",
+            "utf8_bytes"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "min_length": {
+          "default": 0,
+          "maximum": 262144,
+          "minimum": 0,
+          "title": "Min Length",
+          "type": "integer"
+        },
+        "max_length": {
+          "default": 262144,
+          "maximum": 262144,
+          "minimum": 0,
+          "title": "Max Length",
+          "type": "integer"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "source"
+      ],
+      "title": "LengthCheck",
       "type": "object"
     },
     "Message": {
@@ -1384,6 +1698,76 @@
       "title": "Rubric",
       "type": "object"
     },
+    "SpanCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Predicate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "spans",
+          "title": "Kind",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "items": {
+          "title": "Items",
+          "type": "string"
+        },
+        "text_field": {
+          "default": "text",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Text Field",
+          "type": "string"
+        },
+        "start_field": {
+          "default": "start",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Start Field",
+          "type": "string"
+        },
+        "end_field": {
+          "default": "end",
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "End Field",
+          "type": "string"
+        },
+        "max_items": {
+          "default": 1000,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Max Items",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "source",
+        "items"
+      ],
+      "title": "SpanCheck",
+      "type": "object"
+    },
     "Step": {
       "additionalProperties": false,
       "properties": {
@@ -1634,6 +2018,55 @@
       ],
       "title": "Step",
       "type": "object"
+    },
+    "UniqueCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Predicate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "unique",
+          "title": "Kind",
+          "type": "string"
+        },
+        "items": {
+          "title": "Items",
+          "type": "string"
+        },
+        "key": {
+          "default": "",
+          "title": "Key",
+          "type": "string"
+        },
+        "max_items": {
+          "default": 1000,
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Max Items",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "items"
+      ],
+      "title": "UniqueCheck",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -1655,7 +2088,8 @@
         "0.1.1.dev1",
         "0.1.1.dev2",
         "0.1.1.dev3",
-        "0.1.1.dev4"
+        "0.1.1.dev4",
+        "0.1.1.dev5"
       ],
       "title": "Runtime Version",
       "type": "string"

@@ -1218,3 +1218,32 @@ def test_flush_bounds_network_work_and_defers_remaining_batches(rt, tmp_path):
         assert len(reports) == 7 and sum(r["requests"] for r in reports) == 7
 
     run(scenario())
+
+
+def test_declared_input_checks_block_local_and_hosted_fallback_before_provider(rt, tmp_path):
+    body, _ = make_bundle(rt)
+    body["spec"]["input_checks"] = {
+        "version": "input-checks-v1",
+        "checks": [
+            {
+                "id": "document_length",
+                "kind": "length",
+                "source": "input#/document",
+                "unit": "codepoints",
+                "max_length": 20,
+            }
+        ],
+    }
+    body["contract_digest"] = rt.FunctionSpec.model_validate(body["spec"]).digest
+    etag = rt.digest({k: v for k, v in body.items() if k != "expires_at"})
+    calls = []
+
+    async def provider(*args):
+        calls.append(args)
+        return {"employee_id": "E1"}
+
+    http = Http(ok((body, etag)))
+    runner = load(rt, tmp_path, http, provider=provider, fallback="seldon")
+    with pytest.raises(rt.LocalExecutionError):
+        run(runner({"document": "x" * 21}))
+    assert calls == [] and http.posts == []

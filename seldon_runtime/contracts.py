@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from .conditional import Predicate
+from .input_checks import InputChecks
 
 
 def canonical(value: Any) -> str:
@@ -527,6 +528,7 @@ class ReferenceBinding(Contract):
 
 
 class FunctionSpec(Contract):
+    model_config = ConfigDict(hide_input_in_errors=True)
     version: Literal["function-spec-v1"] = "function-spec-v1"
     # Values are frozen identities; see output_limits.py before adding one.
     output_token_policy: Literal[
@@ -541,6 +543,7 @@ class FunctionSpec(Contract):
     calls: list[RequestContract] = Field(min_length=1, max_length=3)
     inputs: dict[str, Any]
     input_schema: dict[str, Any] | None = None
+    input_checks: InputChecks | None = None
     wire_mode: Literal["messages", "input_object", "template"] = "messages"
     template_syntax: Literal["python_format", "jinja_variables"] | None = None
     bindings: list[Binding] = Field(default_factory=list, max_length=64)
@@ -567,6 +570,8 @@ class FunctionSpec(Contract):
             value.pop("evaluation", None)
         if self.input_schema is None:
             value.pop("input_schema", None)
+        if self.input_checks is None:
+            value.pop("input_checks", None)
         if self.reference_program is None:
             value.pop("reference_program", None)
         if self.preparation is None:
@@ -605,6 +610,10 @@ class FunctionSpec(Contract):
             bounded_schema(self.input_schema)
             if not Draft202012Validator(self.input_schema).is_valid(self.inputs):
                 raise ValueError("invalid_example_inputs")
+        if self.input_checks is not None:
+            from .input_checks import check_inputs
+
+            check_inputs(self, self.inputs)
         if self.output_schema.get("type") not in {"object", "array"}:
             raise ValueError("unsupported_evaluator")
         request = self.model_dump()

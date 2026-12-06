@@ -74,6 +74,29 @@ def _metadata(candidate, accepted):
     return result
 
 
+def _source_coordinates(text, span, *, text_field="text", start_field="start", end_field="end"):
+    start, end = span.get(start_field), span.get(end_field)
+    if (
+        type(start) is not int
+        or type(end) is not int
+        or not 0 <= start < end <= len(text)
+        or span.get(text_field) != text[start:end]
+    ):
+        raise ValueError("invalid_span_review_coordinates")
+
+
+def validate_source_spans(
+    text, spans, *, text_field="text", start_field="start", end_field="end", max_items=MAX_ITEMS
+):
+    """Validate authoritative codepoint spans without normalization or correction."""
+    _text(text)
+    _items(spans, max_items)
+    for span in spans:
+        _source_coordinates(
+            text, span, text_field=text_field, start_field=start_field, end_field=end_field
+        )
+
+
 def apply_span_decisions(
     text, candidates, decisions, *, allowed_labels=None, excluded_labels=(), max_items=MAX_ITEMS
 ):
@@ -93,19 +116,12 @@ def apply_span_decisions(
     assigned = set()
     for candidate in candidates:
         identity = candidate.get("id")
-        start, end = candidate.get("start"), candidate.get("end")
         needs_review = candidate.get("needs_review", True)
         if not isinstance(identity, str) or not identity or identity in by_id:
             raise ValueError("invalid_span_review_identity")
         if type(needs_review) is not bool:
             raise ValueError("invalid_span_review_route")
-        if (
-            type(start) is not int
-            or type(end) is not int
-            or not 0 <= start < end <= len(text)
-            or candidate.get("text") != text[start:end]
-        ):
-            raise ValueError("invalid_span_review_coordinates")
+        _source_coordinates(text, candidate)
         _label(candidate.get("label"))
         _metadata(candidate, True)
         by_id[identity] = candidate
@@ -271,13 +287,8 @@ def reconcile_span_candidates(text, spans, *, max_items=MAX_ITEMS):
     groups = {}
     for span in spans:
         start, end = span.get("start"), span.get("end")
-        if (
-            type(start) is not int
-            or type(end) is not int
-            or not 0 <= start < end <= len(text)
-            or span.get("text") != text[start:end]
-            or type(span.get("accepted", True)) is not bool
-        ):
+        _source_coordinates(text, span)
+        if type(span.get("accepted", True)) is not bool:
             raise ValueError("invalid_span_review_coordinates")
         label = _label(span.get("label"))
         if not label:

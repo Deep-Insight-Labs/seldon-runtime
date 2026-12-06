@@ -5,6 +5,7 @@ tool_wire
 conditional
 semantic
 span_review
+input_checks
 executor
 components
 research_kernels

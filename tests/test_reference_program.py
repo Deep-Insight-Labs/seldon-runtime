@@ -259,7 +259,8 @@ def test_reference_input_schema_rejects_known_missing_path():
         FunctionSpec.model_validate(raw)
 
 
-def test_artifact_reference_reader_pin_and_complete_execution(tmp_path):
+@pytest.mark.parametrize("reader", ["0.1.1.dev4", "0.1.1.dev5"])
+def test_artifact_reference_reader_pin_and_complete_execution(tmp_path, reader):
     from test_artifact import manifest, seal, write
 
     from seldon_runtime.artifact import (
@@ -272,6 +273,7 @@ def test_artifact_reference_reader_pin_and_complete_execution(tmp_path):
     spec = FunctionSpec.model_validate(source())
     plan = reference_plan(spec)
     value = manifest()
+    value["runtime_version"] = reader
     value.update(
         spec=spec.model_dump(mode="json"),
         spec_digest=spec.digest,

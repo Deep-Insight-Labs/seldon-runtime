@@ -424,7 +424,7 @@ def test_original_dev1_artifact_remains_executable():
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("version", ["0.1.1.dev0", "0.1.1.dev5", "0.1.1", "0.1.2.dev0"])
+@pytest.mark.parametrize("version", ["0.1.1.dev0", "0.1.1.dev6", "0.1.1", "0.1.2.dev0"])
 def test_unreviewed_runtime_versions_remain_rejected(tmp_path, version):
     value = manifest()
     value["runtime_version"] = version
@@ -432,8 +432,10 @@ def test_unreviewed_runtime_versions_remain_rejected(tmp_path, version):
         load_artifact(write(tmp_path, seal(value)))
 
 
-def test_span_review_operator_requires_its_reader_even_without_reference_program(tmp_path):
+@pytest.mark.parametrize("reader", ["0.1.1.dev4", "0.1.1.dev5"])
+def test_span_review_operator_requires_its_reader_even_without_reference_program(tmp_path, reader):
     value = manifest()
+    value["runtime_version"] = reader
     value["plan"]["steps"].append({"id": "encoded", "op": "encode_json", "inputs": ["answer#"]})
     value["plan"]["steps"].append(
         {"id": "assembled", "op": "object", "inputs": ["encoded#"], "config": {"fields": ["label"]}}

@@ -53,10 +53,9 @@ def resolve(ref: str, values: dict[str, Any]) -> Any:
 
 def validate_inputs(spec: FunctionSpec, inputs: dict, plan: Plan | None = None):
     """Check all external dependencies before the first paid step, including fallback."""
-    if not isinstance(inputs, dict) or len(canonical(inputs).encode()) > 262144:
-        raise ValueError("invalid_function_inputs")
-    if spec.input_schema and not Draft202012Validator(spec.input_schema).is_valid(inputs):
-        raise ValueError("invalid_function_inputs")
+    from .input_checks import check_inputs
+
+    check_inputs(spec, inputs)
     refs = [b.source for b in spec.bindings]
     if plan:
         if semantic_plan(plan.version):
