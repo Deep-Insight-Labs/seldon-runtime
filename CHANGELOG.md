@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+- Release tags must be on `main`: `runtime-publish.yml` refuses a tag whose
+  commit `main` does not contain. dev4 and dev5 were published from
+  `feature/offline-tokenizer-assets` before that branch merged to `main`.
+
+## 0.1.1.dev5 — 2026-12-06
+
+- Add optional versioned `FunctionSpec.input_checks` for source-grounded spans,
+  unique keys, foreign-key membership, field comparisons, declared lengths and
+  bounded Decimal totals. Input-only guards preserve conditional optional fields.
+- Validate schema and invariants through one shared checker before any provider
+  execution or fallback. Content-free diagnostics identify check IDs and declared
+  paths; inconsistent inputs are rejected without normalization or correction.
+- Preserve absent-field source bytes/digests. Checked artifacts require dev5;
+  historical dev1–dev4 artifacts retain their original permissions and pins.
+  Existing dev4 reference workflows and span kernels remain readable.
+- Reuse strict source-grounding validation and regenerate the artifact schema with
+  the pinned generator. This change does not publish, deploy or qualify providers.
+
+## 0.1.1.dev4 — 2026-12-05
+
+- Add optional data-only `FunctionSpec.reference_program` for existing multi-call
+  workflows with deterministic final processing and bounded conditional execution.
+  A single central reference-plan constructor preserves the complete graph for
+  compiler reference/direct candidates and runtime failure fallback; previously
+  each path rebuilt bare LLM steps and lost application output assembly.
+- Preserve exact saved requests and existing step/call limits. Reject altered
+  prompts, extra paid calls, native/generated reference steps and recursive fallback.
+  Apply frozen graph permissions to the reference even when the selected plan is simple.
+- Require a dev4 artifact reader when the new field is present; retain old source
+  digests and dev1/dev2 chat/dev3 native artifact compatibility. Regenerate the schema.
+- Add dependency, pointer, conditional skip, fallback and installed-artifact probes.
+  This change does not publish a package or qualify a live provider.
+
+- Add source-grounded span decisions, contextual quotation grounding, combined
+  overlap reconciliation and bounded ordered JSON serialization for complete
+  reference workflows. Raw response quotation metadata cannot grant trusted
+  provenance. Historical runtime versions cannot claim support for these kernels.
+
 ## 0.1.1.dev3 — unreleased
 
 - Accept native System One `choice` and Fastino GLiNER `extract` plans in standalone

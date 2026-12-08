@@ -4,6 +4,7 @@ Offsets are half-open Unicode codepoints in the original source. Retrieval is
 lexical candidate generation, not semantic truth; omission is explicit evidence.
 """
 
+import json
 import re
 import unicodedata
 from decimal import Decimal
@@ -22,12 +23,25 @@ OPERATORS = {
     "merge_spans": (2, set()),
     "merge_records": (1, {"fields", "sums"}),
     "merge_labels": (1, {"rule", "order"}),
+    "apply_span_decisions": (4, {"decisions_field"}),
+    "ground_span_quotes": (
+        3,
+        {"quote_field", "before_field", "after_field", "source_priority", "quotes_field"},
+    ),
+    "reconcile_span_candidates": (2, set()),
+    "encode_json": (1, {"field_order"}),
 }
 MERGE_RULES = frozenset({"all_agree", "any_true", "max_ordinal", "union"})
 
 NEW_OPERATORS = {"align_spans", "project_records"}
 # Advertised only with the chunking construction. Legacy registries stay unchanged.
 CHUNK_OPERATORS = {"merge_spans", "merge_records", "merge_labels"}
+SPAN_REVIEW_OPERATORS = {
+    "apply_span_decisions",
+    "ground_span_quotes",
+    "reconcile_span_candidates",
+    "encode_json",
+}
 
 
 UNALIGNED_MODES = frozenset({"fail", "drop"})
@@ -371,6 +385,18 @@ def validate_config(op, inputs, config):
         raise ValueError("invalid_kernel_configuration")
     if not Draft202012Validator(semantic_contract(op)["config_schema"]).is_valid(config):
         raise ValueError("invalid_kernel_configuration")
+    if (
+        op == "ground_span_quotes"
+        and len(
+            {
+                config.get("quote_field", "text"),
+                config.get("before_field", "prefix"),
+                config.get("after_field", "suffix"),
+            }
+        )
+        != 3
+    ):
+        raise ValueError("invalid_kernel_configuration")
     if op == "project_records":
         from .contracts import reference
 
@@ -659,6 +685,71 @@ def merge_labels(chunks, rule="all_agree", order=None):
     return merged
 
 
+def _bounded_json(value):
+    """Bound serialization work before asking the stdlib encoder to traverse it."""
+    remaining = 10000
+
+    def visit(item, depth):
+        nonlocal remaining
+        remaining -= 1
+        if remaining < 0 or depth > 64:
+            raise ValueError("input_limit")
+        if isinstance(item, (list, dict)):
+            if len(item) > 1000:
+                raise ValueError("input_limit")
+            if isinstance(item, dict):
+                if any(not isinstance(key, str) for key in item):
+                    raise ValueError("invalid_input_shape")
+                children = item.values()
+            else:
+                children = item
+            for child in children:
+                visit(child, depth + 1)
+        elif item is not None and type(item) not in {str, int, float, bool}:
+            raise ValueError("invalid_input_shape")
+
+    visit(value, 0)
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        if len(encoded.encode("utf-8")) > 262144:
+            raise ValueError("input_limit")
+    except (TypeError, UnicodeEncodeError, OverflowError) as exc:
+        raise ValueError("invalid_input_shape") from exc
+    return encoded
+
+
+def encode_json(value, field_order=None):
+    """Serialize bounded JSON with optional recursive explicit dictionary order."""
+    encoded = _bounded_json(value)
+    if not field_order:
+        return encoded
+    order = {name: index for index, name in enumerate(field_order)}
+
+    def ordered(item):
+        if isinstance(item, dict):
+            return {
+                key: ordered(item[key])
+                for key in sorted(item, key=lambda name: order.get(name, len(order)))
+            }
+        if isinstance(item, list):
+            return [ordered(child) for child in item]
+        return item
+
+    return json.dumps(ordered(value), ensure_ascii=False, allow_nan=False)
+
+
+def _span_records(value, field, schema):
+    from jsonschema import Draft202012Validator
+
+    if field is not None:
+        if not isinstance(value, dict):
+            raise ValueError("invalid_input_shape")
+        value = value.get(field, [])
+    if not Draft202012Validator(schema).is_valid(value):
+        raise ValueError("invalid_input_shape")
+    return value
+
+
 def kernel(op, args, config, diagnostics=None):
     validate_config(op, args, config)
     from jsonschema import Draft202012Validator
@@ -667,6 +758,55 @@ def kernel(op, args, config, diagnostics=None):
 
     if not Draft202012Validator(semantic_contract(op)["input_schema"]).is_valid(args):
         raise ValueError("invalid_input_shape")
+    if op in SPAN_REVIEW_OPERATORS:
+        from .components import REVIEW_DECISIONS, SPAN_QUOTES
+        from .span_review import (
+            apply_span_decisions,
+            ground_span_quotes,
+            reconcile_span_candidates,
+        )
+
+        _bounded_json(args)
+        if op == "apply_span_decisions":
+            result = apply_span_decisions(
+                args[0],
+                args[1],
+                _span_records(args[2], config.get("decisions_field"), REVIEW_DECISIONS),
+                **args[3],
+            )
+        elif op == "ground_span_quotes":
+            quotes = _span_records(args[1], config.get("quotes_field"), SPAN_QUOTES)
+            if "quotes_field" in config:
+                # Provider response envelopes are data, not trusted provenance.
+                # Only declared quotation fields may affect grounded admissions.
+                quote_fields = {
+                    config.get("quote_field", "text"),
+                    config.get("before_field", "prefix"),
+                    config.get("after_field", "suffix"),
+                    "label",
+                    "reason",
+                }
+                quotes = [
+                    {key: value for key, value in quote.items() if key in quote_fields}
+                    for quote in quotes
+                ]
+            result = ground_span_quotes(
+                args[0],
+                quotes,
+                **args[2],
+                **{key: value for key, value in config.items() if key != "quotes_field"},
+            )
+        elif op == "reconcile_span_candidates":
+            spans = []
+            for collection in args[1].values():
+                if len(spans) + len(collection) > 1000:
+                    raise ValueError("span_review_item_limit")
+                spans.extend(collection)
+            result = reconcile_span_candidates(args[0], spans)
+        else:
+            result = encode_json(args[0], config.get("field_order"))
+        _bounded_json(result)
+        return result
     if op == "align_spans":
         return align_spans(
             *args,

@@ -17,7 +17,15 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from .contracts import FunctionSpec, Plan, Step, canonical, digest, reference, semantic_plan
+from .contracts import (
+    FunctionSpec,
+    Plan,
+    canonical,
+    digest,
+    reference,
+    reference_plan,
+    semantic_plan,
+)
 from .provider_error import ProviderError
 
 
@@ -45,10 +53,9 @@ def resolve(ref: str, values: dict[str, Any]) -> Any:
 
 def validate_inputs(spec: FunctionSpec, inputs: dict, plan: Plan | None = None):
     """Check all external dependencies before the first paid step, including fallback."""
-    if not isinstance(inputs, dict) or len(canonical(inputs).encode()) > 262144:
-        raise ValueError("invalid_function_inputs")
-    if spec.input_schema and not Draft202012Validator(spec.input_schema).is_valid(inputs):
-        raise ValueError("invalid_function_inputs")
+    from .input_checks import check_inputs
+
+    check_inputs(spec, inputs)
     refs = [b.source for b in spec.bindings]
     if plan:
         if semantic_plan(plan.version):
@@ -381,7 +388,8 @@ def step_payload(spec, step, inputs, prior, values, *, instruction_envelope=None
 
         if instruction_envelope != INSTRUCTION_ENVELOPE_CONTRACT:
             raise ValueError("instruction_envelope_unsupported")
-    payload = render_request(spec, step.call, inputs, prior)
+    bindings = {**values, **prior} if spec.reference_program is not None else prior
+    payload = render_request(spec, step.call, inputs, bindings)
     if "max_tokens" not in payload:
         # Explicit null freezes provider omission even when a run normally sizes
         # output itself; the request marker also reserves the endpoint ceiling.
@@ -598,6 +606,9 @@ async def _execute(
                 if not probe and len(canonical(value).encode()) > 262144:
                     raise ValueError("intermediate_size_limit")
                 values[step.id] = value
+                if spec.reference_program is not None:
+                    # Match validation's latest dominating producer for step/call collisions.
+                    prior[step.id] = value
                 if trace is not None:
                     record["output"] = evidence_value(value)
             predecessor = step.id
@@ -683,8 +694,9 @@ async def execute(
         in {EVALUATION_FIDELITY_CONTRACT, SPAN_GROUNDING_CONTRACT, CORRECTNESS_REPAIR_CONTRACT}
         and conditional is not False
     )
-    if plan.version == "function-plan-v5" and not v5_allowed:
-        raise ValueError("plan_version_unsupported")
+    checked_plans = [plan]
+    if spec.reference_program is not None:
+        checked_plans.append(spec.reference_program)
     chunking = {
         CONTEXT_CHUNKING_CONTRACT,
         "optimizer-correctness-v4",
@@ -693,12 +705,15 @@ async def execute(
         SPAN_GROUNDING_CONTRACT,
         CORRECTNESS_REPAIR_CONTRACT,
     }
-    if plan.version == "function-plan-v4" and contract not in chunking:
-        raise ValueError("plan_version_unsupported")
-    if any(step.config.get("view") == "bindings" for step in plan.steps) and (
-        contract not in chunking
-    ):
-        raise ValueError("view_requires_v3")
+    for checked in checked_plans:
+        if checked.version == "function-plan-v5" and not v5_allowed:
+            raise ValueError("plan_version_unsupported")
+        if checked.version == "function-plan-v4" and contract not in chunking:
+            raise ValueError("plan_version_unsupported")
+        if any(step.config.get("view") == "bindings" for step in checked.steps) and (
+            contract not in chunking
+        ):
+            raise ValueError("view_requires_v3")
     from .deadline import admission_deadline
 
     with admission_deadline(time.monotonic() + timeout):
@@ -829,9 +844,7 @@ async def _execute_with_fallback(
                     )
             if not plan.fallback or not allowed:
                 raise
-            original = Plan(
-                steps=[Step(id=c.id, op="llm", model=c.model, call=c.id) for c in spec.calls]
-            )
+            original = reference_plan(spec, version="function-plan-v1")
             fallback_phase = True
             remaining = timeout - (time.monotonic() - start)
             result = await _execute(

@@ -10,7 +10,7 @@ or use a private Seldon deployment. The runtime contains no
 optimizer, billing service, dashboard or server infrastructure. Its first local
 model adapter uses pinned GLiNER2 open weights for extraction and classification.
 
-The current preview, [`0.1.1.dev2`](https://pypi.org/project/seldon-runtime/0.1.1.dev2/),
+The current preview, [`0.1.1.dev4`](https://pypi.org/project/seldon-runtime/0.1.1.dev4/),
 is available on PyPI. Hosted bundle execution requires a Seldon deployment with
 bundle delivery enabled for your workspace. The separate standalone artifact reader
 uses caller-supplied model bindings without a Seldon service. The public compiler
@@ -18,9 +18,10 @@ CLI can compile Functions, produce comparison reports and explicitly export
 selected artifacts today; it requires no platform account. This standalone path is separate from hosted Runner bundle
 eligibility and fallback.
 
-The source checkout targets **0.1.1.dev3 (unreleased)**, adding standalone native
-artifact bindings. Install this checkout with `python -m pip install .` to use
-that capability; the published dev2 package does not accept native artifacts.
+The source checkout targets **0.1.1.dev5 (unreleased)**, adding shared declarative
+input consistency checks. Install this checkout with `python -m pip install .` to
+use that capability. Published dev4 supports declared reference workflows and
+standalone native bindings; it rejects sources declaring input checks.
 
 ## Install
 
@@ -32,14 +33,14 @@ On Linux, install CPU PyTorch explicitly to avoid downloading CUDA dependencies:
 
 ```sh
 python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev2'
+python -m pip install 'seldon-runtime[gliner]==0.1.1.dev4'
 ```
 
 On macOS:
 
 ```sh
 python -m pip install torch
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev2'
+python -m pip install 'seldon-runtime[gliner]==0.1.1.dev4'
 ```
 
 In a uv environment, use `uv pip install` for the same commands. In a Linux uv
@@ -47,7 +48,7 @@ project, persist the dedicated torch index:
 
 ```sh
 uv add torch --index pytorch=https://download.pytorch.org/whl/cpu
-uv add 'seldon-runtime[gliner]==0.1.1.dev2'
+uv add 'seldon-runtime[gliner]==0.1.1.dev4'
 ```
 
 Optional GLiNER model weights and their tokenizer files download on first use.
@@ -129,6 +130,49 @@ it never sends inputs, outputs or payload hashes. `telemetry=False` disables bot
 usage and status reporting. Reports are best effort and are not billing authority.
 Always close the runner to stop background tasks and attempt a bounded flush.
 
+## Declarative input checks (dev5 preview)
+
+Optional `FunctionSpec.input_checks` declares bounded invariants on customer inputs.
+The versioned checks reject inconsistent data before any provider call, including
+conditional execution and fallback. They never rewrite inputs. Omission preserves
+the previous source serialization and digest.
+
+```json
+{
+  "version": "input-checks-v1",
+  "checks": [
+    {"id": "grounded", "kind": "spans", "source": "input#/text", "items": "input#/spans"},
+    {"id": "declared_length", "kind": "length", "source": "input#/text", "unit": "codepoints", "expected": "input#/text_length"},
+    {"id": "candidate_ids", "kind": "unique", "items": "input#/spans", "key": "/id"},
+    {"id": "review_ids", "kind": "foreign_key", "items": "input#/reviews", "key": "/candidate_id", "target": "input#/spans", "target_key": "/id"}
+  ]
+}
+```
+
+Supported kinds are `spans`, `unique`, `foreign_key`, `compare`, `length` and
+`decimal_total`. Collection keys/amounts use relative JSON pointers; other paths
+are `input#` references. Spans use exact source text and codepoint offsets, with
+optional `text_field`, `start_field` and `end_field` aliases. `compare` compares
+compatible scalar fields with `eq/ne/lt/le/gt/ge`. `length` supports collection
+items, string codepoints or UTF-8 bytes, bounds and an optional integer `expected`
+input field. `decimal_total` compares the sum of `amount` fields in `items` with
+`total`, using finite bounded Decimal arithmetic and an optional string tolerance.
+These declarations come from the task owner; the runtime does not infer every
+application precondition.
+
+At most 32 uniquely named checks, 32 KiB of declarations and 1,000 items per
+collection check are allowed.
+An optional `when` uses the existing bounded `Predicate` restricted to input
+references; a false guard does not require its optional fields. Missing/type-invalid
+guards fail. `seldon_runtime.input_checks.inspect_inputs(spec, inputs)` returns
+content-free `{check_id, reason, paths}` diagnostics. `check_inputs` raises
+`InputCheckError("invalid_function_inputs")` with those records in `.failures`.
+Schema failures use `$schema`; no input values appear in exception representations.
+`executor.validate_inputs` delegates to this same validator. Local artifacts retain
+their existing opaque execution-error boundary and make no provider call on invalid
+inputs. No arbitrary code, predicates over model outputs or silent correction is
+supported.
+
 ## Development
 
 ### Standalone compiler artifacts (preview)
@@ -149,9 +193,10 @@ a development environment with `python -m pip install '.[schema]'` followed by
 that generator's `--check` mode, independently of the runtime compatibility matrix.
 
 The manifest freezes the compiler version and an explicit runtime version. New
-exports target the source runtime version (`0.1.1.dev3`). Its reader accepts
-the reviewed set `0.1.1.dev1`, `0.1.1.dev2` and `0.1.1.dev3`; original manifests retain
-their pin and hashes. Native artifacts must declare dev3; older runtime contracts
+exports with input checks require runtime `0.1.1.dev5`; sources without checks can
+retain the reviewed dev4 minimum. Its reader accepts the reviewed set
+`0.1.1.dev1`, `0.1.1.dev2`, `0.1.1.dev3`, `0.1.1.dev4` and `0.1.1.dev5`; original manifests retain
+their pin and hashes. Native artifacts require dev3 or later; older runtime contracts
 remain chat/deterministic-only. dev0 and future versions are rejected until explicitly
 reviewed; there is no version-prefix or range-based compatibility inference.
 The manifest also freezes the optimizer contract (v1–v8), evaluation semantics,
@@ -189,7 +234,7 @@ policy before invoking a provider; your transport still owns TLS, credential ori
 binding, response-size limits and protocol decoding. Known transport failures use
 `ProviderError`; untyped failures stop without automatic fallback or retry.
 
-The source dev3 handoff supports OpenAI-compatible chat, native `choice`/`extract`
+The source dev4 handoff supports OpenAI-compatible chat, native `choice`/`extract`
 and deterministic operators, including versioned chunking/conditional graphs.
 Native bindings declare `protocol="system_one"` with `capabilities=("choice",)` or
 `protocol="fastino_gliner"` with `capabilities=("extract",)`, a nonempty `upstream_model`
@@ -261,6 +306,7 @@ The publishing workflow is `.github/workflows/runtime-publish.yml` in
 `Deep-Insight-Labs/seldon-runtime`. Trusted publishers are configured for project
 `seldon-runtime` on TestPyPI with environment `testpypi` and PyPI with environment
 `pypi`. A `runtime-v<version>` tag must match `pyproject.toml` and `__version__`.
+The tagged commit must already be on `main`; the workflow refuses other tags.
 
 Publication is disabled unless `SELDON_RUNTIME_TESTPYPI_PUBLISH_ENABLED` and
 `SELDON_RUNTIME_PUBLISH_ENABLED` are enabled separately. The workflow checks the
@@ -274,3 +320,43 @@ No stored registry token is required. Registry versions are immutable.
 Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Optional GLiNER2 code and
 downloaded weights retain their own upstream licenses. The release is scoped to
 this repository; it does not license the separately operated Seldon service.
+
+## Declared reference workflows
+
+An optional `FunctionSpec.reference_program` supplies the existing workflow as a
+bounded `Plan`. Use it when the reference performs deterministic processing or
+conditional execution around its saved LLM calls. Without it, reference execution
+remains the ordered saved calls and returns the last result. Omitted or null programs
+preserve existing source serialization and digests.
+
+Each saved call must appear exactly once statically, with its original call ID,
+model and request; branches may skip a call at execution time. The program may use
+the existing deterministic operators and forward-only branch/merge/return nodes,
+within the existing step limits. Generated kernels, native model steps, added paid
+calls, altered prompts/configuration and reference fallback are rejected. Input and
+intermediate JSON pointers are validated using the existing program/schema rules.
+
+For example, two saved calls can finish with an `object` step whose `inputs` are
+`["validate#", "augment#"]` and whose `config` is
+`{"fields": ["validation", "augmentation"]}`. This returns both results without
+another model request. A downstream deterministic operator can instead produce the
+final domain output. The final value must satisfy the Function's output schema.
+
+The compiler's direct substitutions preserve this exact graph and replace only
+LLM models. Explicit failure fallback executes the complete declared reference,
+including its original branching and output processing. Both selected and reference
+graphs must satisfy frozen conditional/chunking permissions before execution.
+Artifacts containing `reference_program` require runtime dev4; older readers fail
+closed rather than discard workflow behavior. Existing dev1/dev2 chat and dev3
+native artifacts remain readable with their original version pins and hashes.
+
+The v7 component registry additionally exposes bounded `apply_span_decisions`,
+`ground_span_quotes`, `reconcile_span_candidates`, and `encode_json` kernels.
+Span decisions operate on authoritative source coordinates. Quotation grounding
+retains every exact contextual occurrence and exposes failures for conditional
+repair; raw model responses cannot supply trusted provenance. Reconcile all
+stage claims together before resolving overlaps. Missing configured response
+collections default to empty; explicit nulls and invalid types fail.
+`encode_json` emits standard JSON spacing, supports explicit field order, and
+bounds depth, node count, collection sizes and UTF-8 output bytes. These kernels
+require the dev4 artifact reader and are hidden from historical compiler registries.

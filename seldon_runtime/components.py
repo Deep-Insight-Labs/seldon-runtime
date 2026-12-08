@@ -45,7 +45,7 @@ def collection(properties, maximum, required=None):
         "items": {
             "type": "object",
             "properties": properties,
-            "required": required or list(properties),
+            "required": list(properties) if required is None else required,
         },
     }
 
@@ -84,7 +84,106 @@ LINKS = collection(
     32,
 )
 
+SPAN_TEXT = {"type": "string", "maxLength": 262144}
+SPAN_LABEL = {"type": "string", "minLength": 1, "maxLength": 128}
+SPAN_PROPERTIES = {
+    "text": SPAN_TEXT,
+    "label": SPAN_LABEL,
+    "start": {"type": "integer", "minimum": 0},
+    "end": {"type": "integer", "minimum": 1},
+    "accepted": {"type": "boolean"},
+    "source_priority": {"type": "integer", "minimum": 0},
+    "source_instance": {"type": "string", "maxLength": 256},
+    "score_group": {"type": "string", "maxLength": 256},
+    "score": {"type": "number"},
+}
+REVIEW_CANDIDATES = collection(
+    {
+        **SPAN_PROPERTIES,
+        "id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "needs_review": {"type": "boolean"},
+    },
+    1000,
+    ["id", "text", "label", "start", "end"],
+)
+REVIEW_DECISIONS = collection(
+    {
+        "id": {"type": "string", "maxLength": 128},
+        "decision": {"enum": [None, "keep", "drop", "reclass"]},
+        "proposed_label": {"type": ["string", "null"], "maxLength": 128},
+    },
+    1000,
+    [],
+)
+REVIEW_SPANS = collection(
+    SPAN_PROPERTIES, 1000, ["text", "label", "start", "end", "accepted", "source_priority"]
+)
+SPAN_POLICY = {
+    "type": "object",
+    "properties": {
+        "allowed_labels": {"type": ["array", "null"], "maxItems": 128, "items": SPAN_LABEL},
+        "excluded_labels": {"type": "array", "maxItems": 128, "items": SPAN_LABEL},
+    },
+    "additionalProperties": False,
+}
+SPAN_QUOTES = collection(
+    {"label": SPAN_LABEL, "reason": {"type": ["string", "null"]}}, 1000, ["label"]
+)
+GROUNDED_QUOTES = {
+    "type": "object",
+    "properties": {
+        "spans": REVIEW_SPANS,
+        "failed_quotes": collection(
+            {
+                "index": {"type": "integer", "minimum": 0},
+                "quote": {"type": "object"},
+                "reason": {
+                    "enum": [
+                        "non_verbatim_value",
+                        "missing_context",
+                        "non_verbatim_context",
+                        "zero_contextual_matches",
+                    ]
+                },
+            },
+            1000,
+        ),
+        "failed_count": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "repair_quotes": {"type": "array", "maxItems": 1000, "items": {"type": "object"}},
+        "normalized_quotes": SPAN_QUOTES,
+    },
+    "required": ["spans", "failed_quotes", "failed_count", "repair_quotes", "normalized_quotes"],
+    "additionalProperties": False,
+}
+
 SEMANTIC_IO = {
+    "apply_span_decisions": (
+        [
+            SPAN_TEXT,
+            REVIEW_CANDIDATES,
+            {"anyOf": [REVIEW_DECISIONS, {"type": "object"}]},
+            SPAN_POLICY,
+        ],
+        REVIEW_SPANS,
+    ),
+    "ground_span_quotes": (
+        [SPAN_TEXT, {"anyOf": [SPAN_QUOTES, {"type": "object"}]}, SPAN_POLICY],
+        GROUNDED_QUOTES,
+    ),
+    "reconcile_span_candidates": (
+        [
+            SPAN_TEXT,
+            {
+                "type": "object",
+                "maxProperties": 1000,
+                "additionalProperties": collection(
+                    SPAN_PROPERTIES, 1000, ["text", "label", "start", "end"]
+                ),
+            },
+        ],
+        REVIEW_SPANS,
+    ),
+    "encode_json": ([{}], {"type": "string", "maxLength": 262144}),
     "align_spans": (
         [STRING, collection({"text": STRING, "label": STRING}, 32)],
         collection(
@@ -134,6 +233,18 @@ SEMANTIC_IO = {
 }
 
 CONFIG_FIELDS = {
+    "decisions_field": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+    "quotes_field": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+    "quote_field": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+    "before_field": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+    "after_field": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+    "source_priority": {"type": "integer", "minimum": 0},
+    "field_order": {
+        "type": "array",
+        "maxItems": 64,
+        "uniqueItems": True,
+        "items": {"type": "string", "minLength": 1, "maxLength": 128},
+    },
     "casefold": {"type": "boolean"},
     "unique": {"type": "boolean"},
     "size": {"type": "integer", "minimum": 1, "maximum": 16384},

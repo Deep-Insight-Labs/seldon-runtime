@@ -225,6 +225,8 @@ def binding_states(plan, spec):
             if step.bind_call not in calls:
                 raise ValueError("unknown_call")
             shared[step.bind_call] = step.id
+        if spec.reference_program is not None:
+            shared[step.id] = step.id
         after[step.id] = shared
     return before
 

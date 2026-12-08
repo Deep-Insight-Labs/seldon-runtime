@@ -27,7 +27,7 @@ from .program_validation import validate_program
 from .provider_error import ProviderError
 
 MAX_ARTIFACT_BYTES = 2 * 1024 * 1024
-RUNTIME_VERSION = "0.1.1.dev3"
+RUNTIME_VERSION = "0.1.1.dev5"
 _SHA256 = r"^[0-9a-f]{64}$"
 Capability = Literal["chat", "structured_output", "tools", "choice", "extract"]
 OptimizerContract = Literal[
@@ -87,7 +87,7 @@ class ArtifactManifest(_Data):
     compiler_version: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9.+_-]+$")
     # Explicit reviewed reader compatibility, never a version-prefix/range guess.
     # dev3 adds explicit native bindings; older artifacts retain their restrictions.
-    runtime_version: Literal["0.1.1.dev1", "0.1.1.dev2", "0.1.1.dev3"]
+    runtime_version: Literal["0.1.1.dev1", "0.1.1.dev2", "0.1.1.dev3", "0.1.1.dev4", "0.1.1.dev5"]
     optimizer_contract_version: OptimizerContract
     instruction_envelope: Literal["instruction-envelope-v1"] | None
     conditional: bool = Field(strict=True)
@@ -164,7 +164,14 @@ def _parse(data: bytes) -> ArtifactManifest:
             raise ValueError
         manifest = ArtifactManifest.model_validate(raw)
         native = [step for step in manifest.plan.steps if step.op in {"choice", "extract"}]
-        if native and manifest.runtime_version != RUNTIME_VERSION:
+        if native and manifest.runtime_version not in {"0.1.1.dev3", "0.1.1.dev4", "0.1.1.dev5"}:
+            raise ValueError
+        if manifest.spec.reference_program is not None and manifest.runtime_version not in {
+            "0.1.1.dev4",
+            "0.1.1.dev5",
+        }:
+            raise ValueError
+        if manifest.spec.input_checks is not None and manifest.runtime_version != RUNTIME_VERSION:
             raise ValueError
         if (
             digest({k: v for k, v in raw.items() if k != "manifest_digest"})
@@ -178,16 +185,26 @@ def _parse(data: bytes) -> ArtifactManifest:
             raise ValueError
         plan = manifest.plan
         contract = manifest.optimizer_contract_version
-        if plan.version == "function-plan-v4" and contract in {
-            "optimizer-correctness-v1",
-            "optimizer-correctness-v2",
-        }:
-            raise ValueError
-        if plan.version == "function-plan-v5" and (
-            not manifest.conditional
-            or contract in {f"optimizer-correctness-v{i}" for i in range(1, 5)}
+        checked_plans = [plan]
+        if manifest.spec.reference_program is not None:
+            checked_plans.append(manifest.spec.reference_program)
+        from .semantic import SPAN_REVIEW_OPERATORS
+
+        if manifest.runtime_version not in {"0.1.1.dev4", "0.1.1.dev5"} and any(
+            step.op in SPAN_REVIEW_OPERATORS for checked in checked_plans for step in checked.steps
         ):
             raise ValueError
+        for checked in checked_plans:
+            if checked.version == "function-plan-v4" and contract in {
+                "optimizer-correctness-v1",
+                "optimizer-correctness-v2",
+            }:
+                raise ValueError
+            if checked.version == "function-plan-v5" and (
+                not manifest.conditional
+                or contract in {f"optimizer-correctness-v{i}" for i in range(1, 5)}
+            ):
+                raise ValueError
         validate_program(plan, manifest.spec)
         required = _required_capabilities(plan, manifest.spec)
         if set(manifest.models) != set(required):

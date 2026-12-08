@@ -1,0 +1,207 @@
+{
+  "version": "compiler-artifact-v1",
+  "compiler_version": "0.1.0.dev0",
+  "runtime_version": "0.1.1.dev4",
+  "optimizer_contract_version": "optimizer-correctness-v7",
+  "instruction_envelope": null,
+  "conditional": false,
+  "spec": {
+    "version": "function-spec-v1",
+    "calls": [
+      {
+        "id": "validate",
+        "model": "original",
+        "messages": [
+          {
+            "role": "user",
+            "content": "validate {{text}}"
+          }
+        ],
+        "temperature": 0.0,
+        "max_tokens": 64,
+        "response_format": null
+      },
+      {
+        "id": "augment",
+        "model": "original",
+        "messages": [
+          {
+            "role": "user",
+            "content": "augment {{prior}}"
+          }
+        ],
+        "temperature": 0.0,
+        "max_tokens": 64,
+        "response_format": null
+      }
+    ],
+    "inputs": {
+      "text": "Ada",
+      "a/b": {
+        "~c": "original"
+      }
+    },
+    "wire_mode": "messages",
+    "bindings": [
+      {
+        "call": "validate",
+        "message": 0,
+        "placeholder": "{{text}}",
+        "source": "input#/text"
+      },
+      {
+        "call": "augment",
+        "message": 0,
+        "placeholder": "{{prior}}",
+        "source": "validate#/value"
+      }
+    ],
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "validation": {
+          "type": "string"
+        },
+        "augmentation": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "validation",
+        "augmentation",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "reference_program": {
+      "version": "function-plan-v2",
+      "steps": [
+        {
+          "id": "validate",
+          "op": "llm",
+          "inputs": [],
+          "config": {},
+          "model": "original",
+          "call": "validate",
+          "instruction_mode": "original_call_ref",
+          "prompt": null,
+          "messages": null,
+          "output_schema": null
+        },
+        {
+          "id": "augment",
+          "op": "llm",
+          "inputs": [],
+          "config": {},
+          "model": "original",
+          "call": "augment",
+          "instruction_mode": "original_call_ref",
+          "prompt": null,
+          "messages": null,
+          "output_schema": null
+        },
+        {
+          "id": "assembled",
+          "op": "object",
+          "inputs": [
+            "validate#/value",
+            "augment#/value",
+            "input#/a~1b/~0c"
+          ],
+          "config": {
+            "fields": [
+              "validation",
+              "augmentation",
+              "source"
+            ]
+          },
+          "model": null,
+          "call": null,
+          "instruction_mode": "original_call_ref",
+          "prompt": null,
+          "messages": null,
+          "output_schema": null
+        }
+      ],
+      "fallback": false,
+      "max_items": 1000
+    },
+    "evaluator": "exact",
+    "assumptions": []
+  },
+  "plan": {
+    "version": "function-plan-v2",
+    "steps": [
+      {
+        "id": "validate",
+        "op": "llm",
+        "inputs": [],
+        "config": {},
+        "model": "original",
+        "call": "validate",
+        "instruction_mode": "original_call_ref",
+        "prompt": null,
+        "messages": null,
+        "output_schema": null
+      },
+      {
+        "id": "augment",
+        "op": "llm",
+        "inputs": [],
+        "config": {},
+        "model": "original",
+        "call": "augment",
+        "instruction_mode": "original_call_ref",
+        "prompt": null,
+        "messages": null,
+        "output_schema": null
+      },
+      {
+        "id": "assembled",
+        "op": "object",
+        "inputs": [
+          "validate#/value",
+          "augment#/value",
+          "input#/a~1b/~0c"
+        ],
+        "config": {
+          "fields": [
+            "validation",
+            "augmentation",
+            "source"
+          ]
+        },
+        "model": null,
+        "call": null,
+        "instruction_mode": "original_call_ref",
+        "prompt": null,
+        "messages": null,
+        "output_schema": null
+      }
+    ],
+    "fallback": false,
+    "max_items": 1000
+  },
+  "models": {
+    "original": {
+      "protocol": "openai-chat-completions",
+      "capabilities": [
+        "chat"
+      ],
+      "context_length": 8192,
+      "max_output_tokens": 256,
+      "revision": "deployment-1"
+    }
+  },
+  "evidence": {
+    "candidate_id": "chosen-candidate",
+    "evaluation_semantics": "evaluation-semantics-v2",
+    "samples": 12
+  },
+  "spec_digest": "54b4e14212c1b49151a3c483e917714bad7c55b4580ef4f9c8e1c46a08dfc270",
+  "plan_digest": "776cc1e2f11a7f361676a0c6665278009d68f296b58d5aa543dcbde07b19933f",
+  "manifest_digest": "7ba0b6c6d64e5aa1bb9c471d4cb88a900dd5f384291661cb9ff2bc3a3c170e27"
+}
