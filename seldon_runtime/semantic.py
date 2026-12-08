@@ -30,6 +30,7 @@ OPERATORS = {
     ),
     "reconcile_span_candidates": (2, set()),
     "encode_json": (1, {"field_order"}),
+    "propagate_spans": (2, {"labels", "parts"}),
 }
 MERGE_RULES = frozenset({"all_agree", "any_true", "max_ordinal", "union"})
 
@@ -42,6 +43,9 @@ SPAN_REVIEW_OPERATORS = {
     "reconcile_span_candidates",
     "encode_json",
 }
+
+# Runtime dev6 native-model kernels. Hidden from historical planner registries.
+NATIVE_KERNEL_OPERATORS = {"propagate_spans"}
 
 
 UNALIGNED_MODES = frozenset({"fail", "drop"})
@@ -121,6 +125,57 @@ def align_spans(text, records, *, unaligned="fail", context_policy="strict", dia
         if context_policy == "hint":
             diagnostics["repaired_contexts"] = repaired
     return normalize_spans(text, grounded)
+
+
+_NAME_TOKEN = re.compile(r"[^\W\d_][\w'\u2019.-]*")
+
+
+def _name_parts(value):
+    parts = []
+    for match in _NAME_TOKEN.finditer(value):
+        token = match.group(0).rstrip(".'\u2019-")
+        if sum(c.isalpha() for c in token) >= 2 and token[0].isupper() and not token.isupper():
+            parts.append(token)
+    return parts
+
+
+def propagate_spans(text, spans, *, labels=None, parts=False):
+    """Add every other whole-token, case-sensitive occurrence of accepted values.
+
+    With ``parts`` each capitalised name token (at least 2 letters, not all caps)
+    of an accepted value also propagates, e.g. a bare first name after a full
+    name. A value only propagates under its own label, and an occurrence inside
+    an accepted span of that label is not added. Output is ``normalize_spans``
+    (identity digests, original codepoint offsets, 32-span cap).
+    """
+    if not isinstance(text, str) or len(text.encode()) > 262144:
+        raise ValueError("invalid_text")
+    if not isinstance(spans, list) or len(spans) > 32:
+        raise ValueError("span_limit")
+    accepted = normalize_spans(text, spans)
+    allowed = None if labels is None else set(labels)
+    values = set()
+    for s in accepted:
+        if allowed is None or s["label"] in allowed:
+            values.add((s["label"], s["text"]))
+            if parts:
+                values.update((s["label"], part) for part in _name_parts(s["text"]))
+    known = {(s["start"], s["end"], s["label"]) for s in accepted}
+    added = []
+    for label, value in sorted(values):
+        for m in re.finditer(r"(?<!\w)" + re.escape(value) + r"(?!\w)", text):
+            key = (m.start(), m.end(), label)
+            inside = any(
+                o["label"] == label and o["start"] <= m.start() and m.end() <= o["end"]
+                for o in accepted
+            )
+            if key in known or inside:
+                continue
+            known.add(key)
+            added.append({"start": m.start(), "end": m.end(), "text": m.group(0), "label": label})
+            if len(accepted) + len(added) > 32:
+                raise ValueError("span_limit")
+    return normalize_spans(text, [*accepted, *added])
 
 
 def project_records(records, fields):
@@ -816,6 +871,10 @@ def kernel(op, args, config, diagnostics=None):
         )
     if op == "project_records":
         return project_records(args[0], config["fields"])
+    if op == "propagate_spans":
+        return propagate_spans(
+            args[0], args[1], labels=config.get("labels"), parts=config.get("parts", False)
+        )
     if op == "exact_links":
         mentions, catalog = args
         bounded_rows(mentions, 32, "mention_limit")

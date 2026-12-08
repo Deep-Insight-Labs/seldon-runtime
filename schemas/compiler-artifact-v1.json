@@ -1809,7 +1809,8 @@
             "apply_span_decisions",
             "ground_span_quotes",
             "reconcile_span_candidates",
-            "encode_json"
+            "encode_json",
+            "propagate_spans"
           ],
           "title": "Op",
           "type": "string"
@@ -2089,7 +2090,8 @@
         "0.1.1.dev2",
         "0.1.1.dev3",
         "0.1.1.dev4",
-        "0.1.1.dev5"
+        "0.1.1.dev5",
+        "0.1.1.dev6"
       ],
       "title": "Runtime Version",
       "type": "string"

@@ -1,4 +1,18 @@
 # Changelog
+## 0.1.1.dev6 — unreleased (experiment branch)
+- Add the `propagate_spans(text, spans)` operator, config `{labels?, parts?}`. It
+  adds every other whole-token, case-sensitive occurrence of each accepted span
+  value under the same label; with `parts`, also each capitalised name token of
+  at least two letters. Output reuses `normalize_spans` (identities, original
+  codepoint offsets, 32-span cap). Motivation: the activated hosted PII revision
+  missed bare first names repeated after a full name; hand-built propagation took
+  synthetic PII coverage from 88.1% to 99.3% (seldon spike `native_kernel_expansion`).
+- Add optional described System One questions: `instructions` on any question
+  type and `descriptions` covering exactly the choice options (or `true`/`false`
+  for boolean and noul). Questions without them keep their exact wire bytes.
+- Artifacts that use either feature require reader dev6; dev1–dev5 artifacts keep
+  their pins and permissions, including dev5 input checks. Regenerate the schema.
+  This change is local to an experiment branch; it does not publish a package.
 
 ## 0.1.1.dev5 — unreleased
 

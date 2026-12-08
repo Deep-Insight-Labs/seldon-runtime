@@ -184,6 +184,31 @@ SEMANTIC_IO = {
         REVIEW_SPANS,
     ),
     "encode_json": ([{}], {"type": "string", "maxLength": 262144}),
+    "propagate_spans": (
+        [
+            SPAN_TEXT,
+            collection(
+                {
+                    "text": STRING,
+                    "label": SPAN_LABEL,
+                    "start": {"type": "integer", "minimum": 0},
+                    "end": {"type": "integer", "minimum": 1},
+                },
+                32,
+            ),
+        ],
+        collection(
+            {
+                "id": STRING,
+                "document_id": STRING,
+                "text": STRING,
+                "label": STRING,
+                "start": {"type": "integer"},
+                "end": {"type": "integer"},
+            },
+            32,
+        ),
+    ),
     "align_spans": (
         [STRING, collection({"text": STRING, "label": STRING}, 32)],
         collection(
@@ -246,6 +271,14 @@ CONFIG_FIELDS = {
         "items": {"type": "string", "minLength": 1, "maxLength": 128},
     },
     "casefold": {"type": "boolean"},
+    "parts": {"type": "boolean"},
+    "labels": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 128,
+        "uniqueItems": True,
+        "items": SPAN_LABEL,
+    },
     "unique": {"type": "boolean"},
     "size": {"type": "integer", "minimum": 1, "maximum": 16384},
     "overlap": {"type": "integer", "minimum": 0, "maximum": 16383},
@@ -414,14 +447,18 @@ def validate_native(step, capability):
                 ):
                     raise ValueError("invalid_primitive_configuration")
             elif question.get("type") == "boolean":
-                if set(question) != {"type"}:
-                    raise ValueError("invalid_primitive_configuration")
+                from .contracts import check_question
+
+                check_question(question)
             elif (
                 question.get("type") != "choice"
                 or not isinstance(options, list)
                 or not 1 <= len(options) <= 128
                 or any(not isinstance(v, str) for v in options)
                 or len(set(options)) != len(options)
-                or set(question) != {"type", "options"}
             ):
                 raise ValueError("invalid_primitive_configuration")
+            else:
+                from .contracts import check_question
+
+                check_question(question)
