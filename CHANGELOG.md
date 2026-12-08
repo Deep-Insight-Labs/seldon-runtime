@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.1.dev5 — unreleased
+## Unreleased
+
+- Release tags must be on `main`: `runtime-publish.yml` refuses a tag whose
+  commit `main` does not contain. dev4 and dev5 were published from
+  `feature/offline-tokenizer-assets` before that branch merged to `main`.
+
+## 0.1.1.dev5 — 2026-12-06
 
 - Add optional versioned `FunctionSpec.input_checks` for source-grounded spans,
   unique keys, foreign-key membership, field comparisons, declared lengths and
@@ -14,7 +20,7 @@
 - Reuse strict source-grounding validation and regenerate the artifact schema with
   the pinned generator. This change does not publish, deploy or qualify providers.
 
-## 0.1.1.dev4 — unreleased
+## 0.1.1.dev4 — 2026-12-05
 
 - Add optional data-only `FunctionSpec.reference_program` for existing multi-call
   workflows with deterministic final processing and bounded conditional execution.

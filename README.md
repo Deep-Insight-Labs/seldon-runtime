@@ -306,6 +306,7 @@ The publishing workflow is `.github/workflows/runtime-publish.yml` in
 `Deep-Insight-Labs/seldon-runtime`. Trusted publishers are configured for project
 `seldon-runtime` on TestPyPI with environment `testpypi` and PyPI with environment
 `pypi`. A `runtime-v<version>` tag must match `pyproject.toml` and `__version__`.
+The tagged commit must already be on `main`; the workflow refuses other tags.
 
 Publication is disabled unless `SELDON_RUNTIME_TESTPYPI_PUBLISH_ENABLED` and
 `SELDON_RUNTIME_PUBLISH_ENABLED` are enabled separately. The workflow checks the

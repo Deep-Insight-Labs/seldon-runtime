@@ -3,7 +3,8 @@ name: Runtime Publish
 # Builds the standalone `seldon-runtime` wheel and publishes eligible release tags
 # via configured TestPyPI/PyPI trusted publishers (OIDC, no stored token).
 # Tag `runtime-v<version>` must equal the version in pyproject.toml.
-# Versions are immutable on PyPI: bump on every publish.
+# Versions are immutable on PyPI: bump on every publish. Release tags must be on
+# main: the build job refuses a tag whose commit main does not contain.
 #
 # Trusted publishers and environments testpypi/pypi are configured. The separate
 # SELDON_RUNTIME_TESTPYPI_PUBLISH_ENABLED and SELDON_RUNTIME_PUBLISH_ENABLED
@@ -34,6 +35,20 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require release tags to be on main
+        # Published versions are immutable; a tag cut from a feature branch leaves
+        # main without the code consumers pin (dev4 and dev5, 2026-12-05/06).
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::tag ${GITHUB_REF_NAME} ($GITHUB_SHA) is not on main; merge it first"
+            exit 1
+          fi
 
       - name: Setup Python
         uses: actions/setup-python@v5
