@@ -150,7 +150,7 @@ def _required_capabilities(plan: Plan, spec: FunctionSpec) -> dict[str, set[str]
     return required
 
 
-def _uses_dev6(plan: Plan) -> bool:
+def requires_dev6_reader(plan: Plan) -> bool:
     """Native-model kernels or described System One questions (runtime dev6)."""
     from .contracts import described
     from .semantic import NATIVE_KERNEL_OPERATORS
@@ -198,7 +198,7 @@ def _parse(data: bytes) -> ArtifactManifest:
             "0.1.1.dev6",
         }:
             raise ValueError
-        if manifest.runtime_version != "0.1.1.dev6" and _uses_dev6(manifest.plan):
+        if manifest.runtime_version != "0.1.1.dev6" and requires_dev6_reader(manifest.plan):
             raise ValueError
         if (
             digest({k: v for k, v in raw.items() if k != "manifest_digest"})
