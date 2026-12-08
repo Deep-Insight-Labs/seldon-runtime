@@ -241,3 +241,21 @@ def test_dev5_artifacts_remain_readable(tmp_path):
     load_artifact(write(tmp_path, seal(value)))
     spec = FunctionSpec.model_validate(value["spec"])
     assert spec.digest == value["spec_digest"]
+
+
+@pytest.mark.parametrize("source", ["", "   \n"])
+def test_empty_gliner_source_is_refused_before_dispatch(source):
+    """Fastino answers HTTP 400 to empty text; sending it leaves an unknown attempt."""
+    model = ModelRequirements.model_validate(
+        native_manifest("extract", "spans")["models"]["custom"]
+    )
+    payload = {
+        "messages": [],
+        "primitive": {
+            "kind": "extract",
+            "config": {"mode": "spans", "labels": {"person": "name"}},
+            "source": source,
+        },
+    }
+    with pytest.raises(ValueError, match="invalid_primitive_source"):
+        native_request(model, payload)

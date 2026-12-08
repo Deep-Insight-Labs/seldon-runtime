@@ -12,6 +12,9 @@
   for boolean and noul). Questions without them keep their exact wire bytes.
 - Artifacts that use either feature require reader dev6; dev1–dev5 artifacts keep
   their pins and permissions, including dev5 input checks. Regenerate the schema.
+- Refuse an empty or whitespace-only GLiNER spans/records source before dispatch
+  with `invalid_primitive_source`. Hosted Fastino answers HTTP 400 to it, which a
+  local compiler records as an unresolved attempt and stops the whole run.
   This change is local to an experiment branch; it does not publish a package.
 
 ## 0.1.1.dev5 — unreleased
