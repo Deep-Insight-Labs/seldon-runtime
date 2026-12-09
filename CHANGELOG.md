@@ -1,4 +1,11 @@
 # Changelog
+## Unreleased
+- Refuse an empty or spaces-only GLiNER spans/records source with
+  `invalid_primitive_source` before dispatch. Hosted Fastino answers HTTP 400 to
+  it (recorded 2026-12-08; text containing newlines or tabs is accepted and still
+  sent). A dispatched 400 left a local compiler with an attempt it could not
+  settle, stopping the run; the refusal lets the step fall back instead. No
+  artifact, plan or wire contract changes, so no new reader version is needed.
 
 ## Unreleased
 

@@ -33,7 +33,9 @@ def request(target, payload, profile=None):
     config = primitive["config"]
     if primitive["kind"] == "extract" and config.get("mode") in {"spans", "records"}:
         source = primitive.get("source")
-        if not isinstance(source, str) or len(source.encode()) > 262144:
+        # Fastino answers HTTP 400 to empty or spaces-only text (recorded
+        # 2026-12-08), which a local compiler cannot settle. Refuse it first.
+        if not isinstance(source, str) or not source.strip(" ") or len(source.encode()) > 262144:
             raise ValueError("invalid_primitive_source")
         schema = (
             {"entities": [{"name": k, "description": v} for k, v in config["labels"].items()]}
