@@ -734,6 +734,7 @@ class Step(Contract):
         "ground_span_quotes",
         "reconcile_span_candidates",
         "encode_json",
+        "propagate_spans",
     ]
     inputs: list[str] = Field(default_factory=list, max_length=32)
     config: dict[str, Any] = Field(default_factory=dict)
@@ -778,6 +779,45 @@ QUESTION_TYPES = frozenset({"boolean", "choice", "noul", "score"})
 SCORE_LEVELS = (2, 10)
 
 
+MAX_QUESTION_INSTRUCTIONS = 4000
+MAX_OPTION_DESCRIPTION = 1024
+# runtime dev6: optional described questions. Absent keys keep the legacy wire bytes.
+DESCRIBED_KEYS = frozenset({"instructions", "descriptions"})
+BASE_KEYS = {
+    "choice": {"type", "options"},
+    "boolean": {"type"},
+    "noul": {"type", "threshold"},
+    "score": {"type", "levels", "reduce"},
+}
+
+
+def described(question) -> bool:
+    return isinstance(question, dict) and bool(DESCRIBED_KEYS & set(question))
+
+
+def _check_descriptions(question, kind):
+    if "instructions" in question:
+        value = question["instructions"]
+        too_long = isinstance(value, str) and len(value) > MAX_QUESTION_INSTRUCTIONS
+        if not isinstance(value, str) or not value.strip() or too_long:
+            raise ValueError("invalid_primitive_configuration")
+    if "descriptions" not in question:
+        return
+    if kind == "score":
+        raise ValueError("invalid_primitive_configuration")
+    expected = set(question.get("options") or []) if kind == "choice" else {"true", "false"}
+    descriptions = question["descriptions"]
+    if (
+        not isinstance(descriptions, dict)
+        or set(descriptions) != expected
+        or any(
+            not isinstance(v, str) or not v.strip() or len(v) > MAX_OPTION_DESCRIPTION
+            for v in descriptions.values()
+        )
+    ):
+        raise ValueError("invalid_primitive_configuration")
+
+
 def check_question(question) -> None:
     """Raise ``invalid_primitive_configuration`` for a question this image cannot serve.
 
@@ -785,14 +825,19 @@ def check_question(question) -> None:
     ``true`` iff the returned probability exceeds it. ``score``: ``{"type",
     "levels", "reduce"}`` with 2-10 unique string levels and ``reduce:
     nearest_level``; the answer is the level at ``floor(score + 0.5)``.
+    Any type may add ``instructions``; choice, boolean and noul may add
+    ``descriptions`` covering exactly their options (``true``/``false``).
     """
     kind = question.get("type") if isinstance(question, dict) else None
     if kind not in QUESTION_TYPES:
         raise ValueError("invalid_primitive_configuration")
+    if set(question) - BASE_KEYS[kind] - DESCRIBED_KEYS:
+        raise ValueError("invalid_primitive_configuration")
+    _check_descriptions(question, kind)
     if kind == "noul":
         threshold = question.get("threshold")
         if (
-            set(question) != {"type", "threshold"}
+            set(question) - DESCRIBED_KEYS != {"type", "threshold"}
             or isinstance(threshold, bool)
             or not isinstance(threshold, (int, float))
             or not 0 < threshold < 1
@@ -801,7 +846,7 @@ def check_question(question) -> None:
     if kind == "score":
         levels = question.get("levels")
         if (
-            set(question) != {"type", "levels", "reduce"}
+            set(question) - DESCRIBED_KEYS != {"type", "levels", "reduce"}
             or question.get("reduce") != "nearest_level"
             or not isinstance(levels, list)
             or not SCORE_LEVELS[0] <= len(levels) <= SCORE_LEVELS[1]

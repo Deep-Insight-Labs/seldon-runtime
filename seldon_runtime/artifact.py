@@ -27,7 +27,7 @@ from .program_validation import validate_program
 from .provider_error import ProviderError
 
 MAX_ARTIFACT_BYTES = 2 * 1024 * 1024
-RUNTIME_VERSION = "0.1.1.dev5"
+RUNTIME_VERSION = "0.1.1.dev6"
 _SHA256 = r"^[0-9a-f]{64}$"
 Capability = Literal["chat", "structured_output", "tools", "choice", "extract"]
 OptimizerContract = Literal[
@@ -87,7 +87,9 @@ class ArtifactManifest(_Data):
     compiler_version: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9.+_-]+$")
     # Explicit reviewed reader compatibility, never a version-prefix/range guess.
     # dev3 adds explicit native bindings; older artifacts retain their restrictions.
-    runtime_version: Literal["0.1.1.dev1", "0.1.1.dev2", "0.1.1.dev3", "0.1.1.dev4", "0.1.1.dev5"]
+    runtime_version: Literal[
+        "0.1.1.dev1", "0.1.1.dev2", "0.1.1.dev3", "0.1.1.dev4", "0.1.1.dev5", "0.1.1.dev6"
+    ]
     optimizer_contract_version: OptimizerContract
     instruction_envelope: Literal["instruction-envelope-v1"] | None
     conditional: bool = Field(strict=True)
@@ -148,6 +150,20 @@ def _required_capabilities(plan: Plan, spec: FunctionSpec) -> dict[str, set[str]
     return required
 
 
+def requires_dev6_reader(plan: Plan) -> bool:
+    """Native-model kernels or described System One questions (runtime dev6)."""
+    from .contracts import described
+    from .semantic import NATIVE_KERNEL_OPERATORS
+
+    for step in plan.steps:
+        if step.op in NATIVE_KERNEL_OPERATORS:
+            return True
+        questions = step.config.get("questions") if step.op == "choice" else None
+        if isinstance(questions, dict) and any(described(q) for q in questions.values()):
+            return True
+    return False
+
+
 def _parse(data: bytes) -> ArtifactManifest:
     if len(data) > MAX_ARTIFACT_BYTES:
         raise ArtifactError("artifact_too_large")
@@ -164,14 +180,25 @@ def _parse(data: bytes) -> ArtifactManifest:
             raise ValueError
         manifest = ArtifactManifest.model_validate(raw)
         native = [step for step in manifest.plan.steps if step.op in {"choice", "extract"}]
-        if native and manifest.runtime_version not in {"0.1.1.dev3", "0.1.1.dev4", "0.1.1.dev5"}:
+        if native and manifest.runtime_version not in {
+            "0.1.1.dev3",
+            "0.1.1.dev4",
+            "0.1.1.dev5",
+            "0.1.1.dev6",
+        }:
             raise ValueError
         if manifest.spec.reference_program is not None and manifest.runtime_version not in {
             "0.1.1.dev4",
             "0.1.1.dev5",
+            "0.1.1.dev6",
         }:
             raise ValueError
-        if manifest.spec.input_checks is not None and manifest.runtime_version != RUNTIME_VERSION:
+        if manifest.spec.input_checks is not None and manifest.runtime_version not in {
+            "0.1.1.dev5",
+            "0.1.1.dev6",
+        }:
+            raise ValueError
+        if manifest.runtime_version != "0.1.1.dev6" and requires_dev6_reader(manifest.plan):
             raise ValueError
         if (
             digest({k: v for k, v in raw.items() if k != "manifest_digest"})
@@ -190,7 +217,7 @@ def _parse(data: bytes) -> ArtifactManifest:
             checked_plans.append(manifest.spec.reference_program)
         from .semantic import SPAN_REVIEW_OPERATORS
 
-        if manifest.runtime_version not in {"0.1.1.dev4", "0.1.1.dev5"} and any(
+        if manifest.runtime_version not in {"0.1.1.dev4", "0.1.1.dev5", "0.1.1.dev6"} and any(
             step.op in SPAN_REVIEW_OPERATORS for checked in checked_plans for step in checked.steps
         ):
             raise ValueError

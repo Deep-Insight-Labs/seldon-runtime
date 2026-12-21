@@ -360,3 +360,11 @@ collections default to empty; explicit nulls and invalid types fail.
 `encode_json` emits standard JSON spacing, supports explicit field order, and
 bounds depth, node count, collection sizes and UTF-8 output bytes. These kernels
 require the dev4 artifact reader and are hidden from historical compiler registries.
+
+## Native-model kernels (dev6 preview, experiment branch)
+
+`propagate_spans` re-marks every other whole-token occurrence of accepted span
+values under the same label (`parts: true` also propagates capitalised name tokens).
+System One questions may carry `instructions` and option `descriptions`; Jev reads
+both. Plans using either feature require the dev6 artifact reader. Neither infers
+values: propagation only re-marks exact text already accepted under that label.

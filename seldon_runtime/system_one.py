@@ -87,21 +87,24 @@ def question(name, config):
     probability of ``true``; ``score`` sends the ordered levels as ``criteria``.
     """
     kind = config["type"]
+    # runtime dev6: described questions; absent keys keep the legacy bytes.
+    instructions = config.get("instructions") or _instructions(name)
+    descriptions = config.get("descriptions") or {}
     if kind == "noul":
         return {
             "type": "noul",
-            "instructions": _instructions(name),
-            "criteria": {"true": "true", "false": "false"},
+            "instructions": instructions,
+            "criteria": {v: descriptions.get(v, v) for v in ("true", "false")},
         }
     if kind == "score":
-        return {"type": "score", "instructions": _instructions(name), "criteria": config["levels"]}
+        return {"type": "score", "instructions": instructions, "criteria": config["levels"]}
     options = ["false", "true"] if kind == "boolean" else config["options"]
     if not options or len(options) > 128 or any(not isinstance(v, str) for v in options):
         raise ValueError("invalid_primitive_configuration")
     return {
         "type": "choice",
-        "criteria": {v: v for v in options},
-        "instructions": _instructions(name),
+        "criteria": {v: descriptions.get(v, v) for v in options},
+        "instructions": instructions,
     }
 
 
