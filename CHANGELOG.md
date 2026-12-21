@@ -1,5 +1,5 @@
 # Changelog
-## 0.1.1.dev6 — unreleased
+## 0.1.1.dev6 — 2026-12-21
 - Add the `propagate_spans(text, spans)` operator, config `{labels?, parts?}`. It
   adds every other whole-token, case-sensitive occurrence of each accepted span
   value under the same label; with `parts`, also each capitalised name token of
@@ -18,9 +18,6 @@
   sent). A dispatched 400 left a local compiler with an attempt it could not
   settle, stopping the run; the refusal lets the step fall back instead. No
   artifact, plan or wire contract changes, so no new reader version is needed.
-
-## Unreleased
-
 - Release tags must be on `main`: `runtime-publish.yml` refuses a tag whose
   commit `main` does not contain. dev4 and dev5 were published from
   `feature/offline-tokenizer-assets` before that branch merged to `main`.

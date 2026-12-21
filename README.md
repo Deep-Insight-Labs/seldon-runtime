@@ -10,7 +10,7 @@ or use a private Seldon deployment. The runtime contains no
 optimizer, billing service, dashboard or server infrastructure. Its first local
 model adapter uses pinned GLiNER2 open weights for extraction and classification.
 
-The current preview, [`0.1.1.dev4`](https://pypi.org/project/seldon-runtime/0.1.1.dev4/),
+The current preview, [`0.1.1.dev6`](https://pypi.org/project/seldon-runtime/0.1.1.dev6/),
 is available on PyPI. Hosted bundle execution requires a Seldon deployment with
 bundle delivery enabled for your workspace. The separate standalone artifact reader
 uses caller-supplied model bindings without a Seldon service. The public compiler
@@ -18,10 +18,9 @@ CLI can compile Functions, produce comparison reports and explicitly export
 selected artifacts today; it requires no platform account. This standalone path is separate from hosted Runner bundle
 eligibility and fallback.
 
-The source checkout targets **0.1.1.dev5 (unreleased)**, adding shared declarative
-input consistency checks. Install this checkout with `python -m pip install .` to
-use that capability. Published dev4 supports declared reference workflows and
-standalone native bindings; it rejects sources declaring input checks.
+dev6 adds the `propagate_spans` kernel and described System One questions to the
+dev5 declarative input checks and the dev4 reference workflows. Each feature
+requires the reader version that introduced it; older artifacts keep their pins.
 
 ## Install
 
@@ -33,14 +32,14 @@ On Linux, install CPU PyTorch explicitly to avoid downloading CUDA dependencies:
 
 ```sh
 python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev4'
+python -m pip install 'seldon-runtime[gliner]==0.1.1.dev6'
 ```
 
 On macOS:
 
 ```sh
 python -m pip install torch
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev4'
+python -m pip install 'seldon-runtime[gliner]==0.1.1.dev6'
 ```
 
 In a uv environment, use `uv pip install` for the same commands. In a Linux uv
@@ -48,7 +47,7 @@ project, persist the dedicated torch index:
 
 ```sh
 uv add torch --index pytorch=https://download.pytorch.org/whl/cpu
-uv add 'seldon-runtime[gliner]==0.1.1.dev4'
+uv add 'seldon-runtime[gliner]==0.1.1.dev6'
 ```
 
 Optional GLiNER model weights and their tokenizer files download on first use.
@@ -195,7 +194,7 @@ that generator's `--check` mode, independently of the runtime compatibility matr
 The manifest freezes the compiler version and an explicit runtime version. New
 exports with input checks require runtime `0.1.1.dev5`; sources without checks can
 retain the reviewed dev4 minimum. Its reader accepts the reviewed set
-`0.1.1.dev1`, `0.1.1.dev2`, `0.1.1.dev3`, `0.1.1.dev4` and `0.1.1.dev5`; original manifests retain
+`0.1.1.dev1` through `0.1.1.dev6`; original manifests retain
 their pin and hashes. Native artifacts require dev3 or later; older runtime contracts
 remain chat/deterministic-only. dev0 and future versions are rejected until explicitly
 reviewed; there is no version-prefix or range-based compatibility inference.
@@ -361,7 +360,7 @@ collections default to empty; explicit nulls and invalid types fail.
 bounds depth, node count, collection sizes and UTF-8 output bytes. These kernels
 require the dev4 artifact reader and are hidden from historical compiler registries.
 
-## Native-model kernels (dev6 preview, experiment branch)
+## Native-model kernels (dev6)
 
 `propagate_spans` re-marks every other whole-token occurrence of accepted span
 values under the same label (`parts: true` also propagates capitalised name tokens).
