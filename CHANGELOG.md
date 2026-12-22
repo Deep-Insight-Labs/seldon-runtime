@@ -1,4 +1,7 @@
 # Changelog
+## Unreleased
+- `.gitignore` also excludes `.env` files, `*.pem` and `*.key` files and local
+  `.seldon/` state, matching `seldon-compiler`. Package behavior is unchanged.
 ## 0.1.1.dev6 — 2026-12-21
 - Add the `propagate_spans(text, spans)` operator, config `{labels?, parts?}`. It
   adds every other whole-token, case-sensitive occurrence of each accepted span
