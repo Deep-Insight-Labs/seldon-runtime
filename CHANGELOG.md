@@ -1,5 +1,10 @@
 # Changelog
 ## Unreleased
+- Workflows reference every third-party action by full commit SHA, with the
+  version as a trailing comment, instead of a movable tag or branch such as `@v4`
+  or `@release/v1`. A moved or compromised tag can no longer change the code that
+  runs in CI or publishes to PyPI. `.github/dependabot.yml` opens one grouped
+  monthly pull request to update the pins.
 - `.gitignore` also excludes `.env` files, `*.pem` and `*.key` files and local
   `.seldon/` state, matching `seldon-compiler`. Package behavior is unchanged.
 ## 0.1.1.dev6 — 2026-12-21
