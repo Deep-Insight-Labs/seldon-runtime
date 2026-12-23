@@ -16,6 +16,8 @@ jobs:
             pydantic: '2.2.0'
           - python: '3.11'
             pydantic: latest
+          - python: '3.12'
+            pydantic: latest
           - python: '3.13'
             pydantic: latest
     steps:
