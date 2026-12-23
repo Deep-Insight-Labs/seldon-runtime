@@ -1,0 +1,39 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic data only. Don't paste keys, real prompts, customer data or a real artifact.
+        Report security issues privately as described in SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The code you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output
+      description: The exception type and its code (ArtifactError.code or LocalExecutionError.reason) and traceback.
+      render: text
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: A small script and a synthetic artifact or plan that shows the problem.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `pip show seldon-runtime | grep -E "Name|Version"`, Python version and OS.
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Usage path
+      description: Compiled artifact (seldon_runtime.artifact) or hosted Runner, and the model protocol involved.

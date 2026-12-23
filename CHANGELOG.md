@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- Pull requests run a DCO check: every commit needs a `Signed-off-by` trailer
+  matching its author (`git commit -s`), as `CONTRIBUTING.md` asks.
 - Workflows reference every third-party action by full commit SHA, with the
   version as a trailing comment, instead of a movable tag or branch such as `@v4`
   or `@release/v1`. A moved or compromised tag can no longer change the code that
@@ -7,14 +9,27 @@
   monthly pull request to update the pins.
 - `.gitignore` also excludes `.env` files, `*.pem` and `*.key` files and local
   `.seldon/` state, matching `seldon-compiler`. Package behavior is unchanged.
+- Rewrite the README for new users. Running a compiled plan, with no account, now
+  comes first. It also covers:
+  - how bindings are checked;
+  - every deterministic operator;
+  - what GLiNER2 and System One are and who makes them;
+  - compatibility as one concept with a feature table, instead of per-release notes.
+- The hosted `Runner` section now states its defaults. They are `fallback="seldon"`
+  (billed hosted fallback) and `telemetry=True`, and non-GLiNER model steps always
+  use the fallback route.
+- Move release steps to `docs/releasing.md`. Add `CONTRIBUTING.md`, `SECURITY.md`,
+  `CODE_OF_CONDUCT.md`, issue templates and a pull request template.
+- Correct this changelog: 0.1.1.dev3 was published on 2026-12-04, and the dev6
+  entry no longer cites an internal spike name. No package behavior changes.
 ## 0.1.1.dev6 — 2026-12-21
 - Add the `propagate_spans(text, spans)` operator, config `{labels?, parts?}`. It
   adds every other whole-token, case-sensitive occurrence of each accepted span
   value under the same label; with `parts`, also each capitalised name token of
   at least two letters. Output reuses `normalize_spans` (identities, original
-  codepoint offsets, 32-span cap). Motivation: the activated hosted PII revision
+  codepoint offsets, 32-span cap). Motivation: a hosted PII extraction Function
   missed bare first names repeated after a full name; hand-built propagation took
-  synthetic PII coverage from 88.1% to 99.3% (seldon spike `native_kernel_expansion`).
+  synthetic PII coverage from 88.1% to 99.3% in an internal evaluation.
 - Add optional described System One questions: `instructions` on any question
   type and `descriptions` covering exactly the choice options (or `true`/`false`
   for boolean and noul). Questions without them keep their exact wire bytes.
@@ -64,7 +79,7 @@
   reference workflows. Raw response quotation metadata cannot grant trusted
   provenance. Historical runtime versions cannot claim support for these kernels.
 
-## 0.1.1.dev3 — unreleased
+## 0.1.1.dev3 — published 2026-12-04
 
 - Accept native System One `choice` and Fastino GLiNER `extract` plans in standalone
   compiler artifacts. The old artifact boundary rejected these operations even
