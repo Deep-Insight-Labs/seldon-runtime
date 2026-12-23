@@ -1,5 +1,15 @@
 # Changelog
 ## Unreleased
+## 0.1.1.dev7 — 2026-12-23
+Documentation and repository release; plan execution is unchanged.
+- The reader accepts `0.1.1.dev7` as a reviewed version alongside dev1–dev6, with the
+  same feature permissions as dev6. No new artifact feature requires dev7, so
+  compilers keep pinning the lowest version that covers their features. The
+  regenerated schema lists the new version.
+- `RUNTIME_VERSION` follows the package version. A compiler that adopts this runtime
+  and exports span-propagation or described System One plans will pin those to
+  dev7, not dev6; the released compiler still pins runtime dev6.
+- CI also tests Python 3.12 (#8, from @Eljees).
 - Pull requests run a DCO check: every commit needs a `Signed-off-by` trailer
   matching its author (`git commit -s`), as `CONTRIBUTING.md` asks.
 - Workflows reference every third-party action by full commit SHA, with the
