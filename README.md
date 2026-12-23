@@ -1,140 +1,232 @@
 # Seldon Runtime
 
-`seldon-runtime` is the standalone Python interpreter and local execution client
-for eligible Seldon Functions. The package name is **`seldon-runtime`**, and the
-Python import is `seldon_runtime`. This project is separate from SeldonIO.
+`seldon-runtime` runs Seldon plans inside your application. A plan is a data-only
+program, without executable code, that replaces or wraps an LLM call. It is made of:
 
-A single generic runtime executes authorized Function bundles on your hardware.
-Compile with the public [Seldon Compiler](https://github.com/Deep-Insight-Labs/seldon-compiler)
-or use a private Seldon deployment. The runtime contains no
-optimizer, billing service, dashboard or server infrastructure. Its first local
-model adapter uses pinned GLiNER2 open weights for extraction and classification.
+- model calls;
+- extraction and classification steps;
+- deterministic operators;
+- bounded control flow.
 
-The current preview, [`0.1.1.dev6`](https://pypi.org/project/seldon-runtime/0.1.1.dev6/),
-is available on PyPI. Hosted bundle execution requires a Seldon deployment with
-bundle delivery enabled for your workspace. The separate standalone artifact reader
-uses caller-supplied model bindings without a Seldon service. The public compiler
-CLI can compile Functions, produce comparison reports and explicitly export
-selected artifacts today; it requires no platform account. This standalone path is separate from hosted Runner bundle
-eligibility and fallback.
+Plans come from the open-source [Seldon Compiler](https://github.com/Deep-Insight-Labs/seldon-compiler)
+or from the hosted [Seldon](https://seldon-ai.com) service. The runtime checks a plan
+before running it and calls your models through clients you supply.
 
-dev6 adds the `propagate_spans` kernel and described System One questions to the
-dev5 declarative input checks and the dev4 reference workflows. Each feature
-requires the reader version that introduced it; older artifacts keep their pins.
+The runtime has three dependencies: Pydantic, jsonschema and tiktoken. It contains
+no optimizer, server, billing or dashboard. The package is `seldon-runtime`, and the
+import is `seldon_runtime`. The project is unrelated to SeldonIO.
+
+There are two ways to use it:
+
+| | [Run a compiled plan](#run-a-compiled-plan) | [Run a hosted Function locally](#run-a-hosted-function-locally) |
+| --- | --- | --- |
+| Plan comes from | `seldon-compiler export` | A Seldon workspace |
+| Account needed | No | Yes, plus an API key |
+| Network calls by the runtime | None; your clients call your models | Bundle download, refresh, optional reporting, fallback |
+| Entry point | `seldon_runtime.artifact` | `seldon_runtime.runner.Runner` |
 
 ## Install
 
-Python 3.11 or later is required. The base interpreter uses Pydantic, jsonschema
-and tiktoken. Local GLiNER inference additionally needs PyTorch and the model extra.
-The commands below pin the published preview.
-
-On Linux, install CPU PyTorch explicitly to avoid downloading CUDA dependencies:
-
 ```sh
-python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev6'
+python -m pip install seldon-runtime
 ```
 
-On macOS:
+Python 3.11 or later on Linux or macOS. CI tests Python 3.11 and 3.13 on Linux.
+Windows is not supported. The optional `gliner` extra is needed only to run GLiNER2
+models on your own CPU with the hosted `Runner`; see [Local GLiNER2](#local-gliner2).
 
-```sh
-python -m pip install torch
-python -m pip install 'seldon-runtime[gliner]==0.1.1.dev6'
-```
+## Run a compiled plan
 
-In a uv environment, use `uv pip install` for the same commands. In a Linux uv
-project, persist the dedicated torch index:
-
-```sh
-uv add torch --index pytorch=https://download.pytorch.org/whl/cpu
-uv add 'seldon-runtime[gliner]==0.1.1.dev6'
-```
-
-Optional GLiNER model weights and their tokenizer files download on first use.
-Cache the pinned snapshot in advance for restricted networks; these model assets
-are not bundled in the wheel.
-
-Since `0.1.1.dev2`, the wheel and source distribution include the fixed `o200k_base`
-vocabulary used for Seldon token budgets and chunking. The runtime verifies its hash and constructs
-the encoding directly; it never downloads or repairs missing/corrupt tokenizer
-data. No network or writable cache is required for these operations. Optional
-GLiNER weights and their own tokenizer files still require advance preparation.
-See [third-party notices](THIRD_PARTY_NOTICES.md) and
-[asset provenance](seldon_runtime/data/provenance.json) for sources and license basis.
-Older dev1 installations still require a prepared tiktoken BPE cache.
-
-## Run a Function locally
-
-Only activated, locally eligible v3/v4 revisions can be loaded. Hosted-only models,
-reference-bound Functions and v5 plans are ineligible. Authorization uses your
-workspace API key; it does not grant management access.
+`seldon-compiler export` writes a directory containing `manifest.json`. The manifest
+holds the plan and the call specification, and lists each model the plan needs with
+the capabilities it requires. Endpoints and keys are never part of it. You supply a
+*binding* for each model: your declaration of what your deployment supports, plus an
+async function that sends a request to it.
 
 ```python
-import asyncio
-import os
+import asyncio, json, os, urllib.request
+from seldon_runtime.artifact import ModelRequirements, RuntimeBinding, load_artifact
+from seldon_runtime.tool_wire import decode_output
 
-from seldon_runtime.runner import Runner
+ENDPOINT = "https://api.openai.com/v1/chat/completions"
+DEPLOYMENTS = {"reference": "gpt-5.4", "candidate": "gpt-5.4-nano"}  # your model names
+
+
+def binding(name):
+    def post(payload):
+        # payload is an OpenAI-style chat request without "model"; add your own.
+        body = {"model": DEPLOYMENTS[name], **payload}
+        # GPT-5 models take max_completion_tokens instead of max_tokens.
+        body["max_completion_tokens"] = body.pop("max_tokens")
+        body = json.dumps(body).encode()
+        request = urllib.request.Request(
+            ENDPOINT,
+            data=body,
+            headers={
+                "Authorization": "Bearer " + os.environ["OPENAI_API_KEY"],
+                "Content-Type": "application/json",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return decode_output(json.loads(response.read(1_048_576)), payload)
+
+    async def invoke(payload):
+        return await asyncio.to_thread(post, payload)
+
+    supported = ModelRequirements(
+        protocol="openai-chat-completions",
+        capabilities=("chat", "structured_output"),
+        context_length=128000,
+        max_output_tokens=16384,
+        revision=None,
+    )
+    return RuntimeBinding(supported, invoke)
 
 
 async def main():
-    runner = await Runner.load(
-        "FUNCTION_UUID",
-        os.environ["SELDON_API_KEY"],
-        fallback="raise",
-        telemetry=False,
+    artifact = load_artifact("./artifact")
+    bindings = {name: binding(name) for name in artifact.manifest.models}
+    result = await artifact.run(
+        {"text": "How do I update my invoice address?"}, bindings=bindings, timeout=55
     )
-    try:
-        result = await runner({"document": "Ada works at Acme"})
-        print(result["output"])
-        print(runner.status())
-    finally:
-        await runner.aclose()
+    print(result.output, result.fallback_used, result.fallback_reason)
 
 
 asyncio.run(main())
 ```
 
-Use the input names from your Function contract. Each result also reports
-`fallback_used` and `fallback_reason`. `LocalExecutionError.reason` is a bounded
-machine-readable code; errors do not expose credentials or internal paths.
+- **Bindings must cover every model in `artifact.manifest.models`.** That includes the
+  original model when the plan can fall back to the original workflow.
+- **`invoke` returns decoded output, not the raw HTTP response.** For chat models,
+  `decode_output(raw, payload)` handles both JSON content and forced tool calls. Your
+  client owns TLS, credentials, timeouts and response-size limits.
+- **`run` returns an `Execution`.** Use `.output`. `.fallback_used` and
+  `.fallback_reason` tell you whether the original workflow answered. `.calls` and
+  `.elapsed_ms` report the work done.
+- **Errors raise `ArtifactError`** with a bounded `code`. For example:
+  - `model_binding_mismatch` or `model_capability_mismatch` (a binding doesn't satisfy
+    the plan);
+  - `execution_timeout`;
+  - `output_schema` (the final output doesn't match the schema);
+  - `execution_failed` (anything else, including invalid inputs).
 
-`fallback="raise"` prevents hosted inference fallback. `fallback="seldon"` sends
-failed calls to Seldon and incurs ordinary hosted usage charges. An explicit
-`{"endpoint": "...", "api_key": "..."}` uses your own OpenAI-compatible endpoint.
-A failed initial verification raises before installing the bundle.
+  Exceptions never carry inputs, credentials or file paths. To learn why inputs were
+  rejected, call `seldon_runtime.input_checks.inspect_inputs(artifact.manifest.spec, inputs)`.
 
-The [Seldon Python SDK](https://github.com/Deep-Insight-Labs/seldon-python) provides
-optional typed declarations and `seldon function pull`, `verify` and `run` commands
-using this runtime. It is not required for direct `Runner` use.
+The compiler's [offline demo](https://github.com/Deep-Insight-Labs/seldon-compiler/blob/main/examples/offline_demo.py)
+is a complete working example against fake local models.
 
-## Verification and refresh
+### How bindings are checked
 
-`Runner.load()` checks at least 95% exact agreement against the revision's held-out
-conformance set before installing a new revision/model/runtime combination.
-`await runner.verify()` reruns up to 200 local inputs and reports agreement,
-sample count and p50/p95 latency. This measures agreement on that set, not business
-correctness or coverage of all inputs. `allow_unverified=True` explicitly skips
-verification and is not parity evidence.
+Your declaration is compared with what the manifest requires before anything runs:
 
-Bundles are cached without API keys, revalidated at load and every 15 minutes on
-a long-lived event loop. A failed refresh keeps the last validated revision for
-at most 24 hours from its last successful check; expiry applies your fallback
-policy. A disabled, deleted or unauthorized Function stops serving when observed.
-Short-lived loops may not finish background refresh, so the 24-hour expiry is the
-upper bound. Local execution still needs these control-plane calls.
+| Field | Rule |
+| --- | --- |
+| `protocol`, `revision`, `upstream_model` | Must equal the manifest's values. |
+| `max_output_tokens` | Must equal the manifest's value. A larger value would loosen the output limit the plan was measured with. |
+| `context_length` | Must be at least the manifest's value. |
+| `capabilities` | Must include every capability the manifest lists. |
 
-`runner.status()` reads current local state without network or inference. Optional
-reporting sends bounded counts, latency histograms and status outside inference;
-it never sends inputs, outputs or payload hashes. `telemetry=False` disables both
-usage and status reporting. Reports are best effort and are not billing authority.
-Always close the runner to stop background tasks and attempt a bounded flush.
+Before each call, the runtime fits the request to your declared context and output
+limits. A request that can't fit fails before it is sent. Copying the declaration
+from the manifest makes the check pass, but proves nothing about your deployment;
+declare what your endpoint really supports.
 
-## Declarative input checks (dev5 preview)
+### Native extraction and classification models
 
-Optional `FunctionSpec.input_checks` declares bounded invariants on customer inputs.
-The versioned checks reject inconsistent data before any provider call, including
-conditional execution and fallback. They never rewrite inputs. Omission preserves
-the previous source serialization and digest.
+Plans can use two families of specialised models that return structured answers:
+
+- **GLiNER2** (`protocol="fastino_gliner"`, capability `extract`) is an open-weight
+  extraction and classification model family from [Fastino](https://fastino.ai). Its
+  modes are classification (`legacy`), labelled `spans` and `records`.
+- **System One** (`protocol="system_one"`, capability `choice`) is a class of decision
+  models from [TypeSafe](https://typesafe.ai); Jev is the first of them. Its modes are
+  per-field questions (`legacy`) and pairwise match decisions (`pairs`). Answer
+  types are `choice`, `boolean`, `noul` (a probability against a threshold) and
+  `score` (a named scale).
+
+For these bindings, also declare:
+
+- `upstream_model` and `revision`;
+- `native_modes`;
+- for System One, `native_answers` and `native_max_levels`.
+
+`native_adapter.native_request(requirements, payload)` turns a step into a relative
+route and request body for the provider's API. `native_adapter.normalize_native(requirements, payload, raw)`
+validates the response and returns what `invoke` should return. Spans are checked
+against the exact source text; a span that doesn't match fails rather than being
+repaired.
+
+### What the manifest guarantees
+
+`load_artifact` accepts a single regular `manifest.json` of at most 2 MiB; symlinks are
+refused. It then checks:
+
+- no duplicate JSON keys;
+- the plan and specification digests, and a digest over the whole manifest;
+- that the listed models exactly match what the plan uses;
+- the plan and specification against their contracts.
+
+[`schemas/compiler-artifact-v1.json`](schemas/compiler-artifact-v1.json) is the JSON
+Schema of the manifest.
+
+The digests detect corruption and accidental edits. They don't prove who made the
+artifact, because someone who replaces both the content and the digests can't be
+detected. Run only artifacts from a producer you trust.
+
+Manifests may contain prompts, schemas and, if exported with examples, example data.
+Treat them as sensitive. They never contain endpoints, credentials, URLs to fetch or
+executable code.
+
+## What a plan can do
+
+A plan has at most 16 steps. Each step reads the inputs or an earlier step's output
+through JSON pointers such as `input#/text` or `classify#/category`.
+
+- **Model steps.** `llm` runs a chat call: an original call, optionally with added
+  instructions or a different model. `extract` (GLiNER2) and `choice` (System One) run
+  native models. Each path through a plan has at most three model steps.
+- **Deterministic operators**, listed below.
+- **Chunking.** A model step can run once per chunk of a long input, up to 16 chunks,
+  four at a time. Merge operators then combine the results.
+- **Control flow.** `branch` chooses a route with a small, bounded condition on
+  inputs or earlier results. `merge` joins the routes, and `return` ends the plan.
+  Branches only move forward.
+- **Fallback.** If the plan allows it, certain failures run the original workflow
+  instead, within the same deadline. These include an output that fails the schema, a
+  request that doesn't fit the context, an unusable provider answer or a native span
+  that can't be grounded. Arbitrary transport errors don't trigger fallback.
+
+Each execution has a timeout (55 s by default, at most 300 s) and a cap on paid calls.
+Inputs and intermediate values are limited to 256 KiB each.
+
+### Deterministic operators
+
+| Operator | What it does |
+| --- | --- |
+| `copy`, `parse_json`, `lookup`, `object`, `map`, `filter` | Move, parse, select and assemble JSON values. |
+| `compare` | Equality or less-than comparison. |
+| `decimal_sum`, `decimal_add`, `decimal_multiply` | Exact decimal arithmetic, returned as strings. |
+| `normalize_text` | Casefolds text and keeps a map back to source positions. |
+| `chunk_text` | Splits text into at most 32 chunks by characters or tokens, with overlap. |
+| `align_spans` | Finds the exact source offsets of quoted text. Unfound quotes fail or are dropped, as configured. |
+| `ground_span_quotes` | Grounds every exact occurrence of each model quote in its context and reports quotes that failed, so a later step can repair them. |
+| `apply_span_decisions` | Applies keep, drop or relabel decisions to candidate spans. |
+| `reconcile_span_candidates` | Merges span claims from several steps and keeps non-overlapping spans, preferring longer and explicitly accepted ones. |
+| `propagate_spans` | Marks other whole-word occurrences of an accepted span value with the same label. It never adds new values. |
+| `retrieve_candidates`, `exact_links`, `resolve_links` | Link mentions in text to entries in a supplied catalog. |
+| `assemble_records`, `project_records` | Build output records from linked mentions or selected fields. Missing fields are never filled in. |
+| `merge_spans`, `merge_records`, `merge_labels` | Combine per-chunk results. |
+| `encode_json` | Serialise a value to JSON with a fixed key order and size limits. |
+
+Every operator is bounded in input and output size. Plans can't contain
+model-generated code; artifacts that try are rejected.
+
+## Input checks
+
+A call specification can declare rules that its inputs must satisfy. The runtime
+checks them before any model call, including before fallback, and rejects
+inconsistent data. It never rewrites inputs.
 
 ```json
 {
@@ -148,222 +240,169 @@ the previous source serialization and digest.
 }
 ```
 
-Supported kinds are `spans`, `unique`, `foreign_key`, `compare`, `length` and
-`decimal_total`. Collection keys/amounts use relative JSON pointers; other paths
-are `input#` references. Spans use exact source text and codepoint offsets, with
-optional `text_field`, `start_field` and `end_field` aliases. `compare` compares
-compatible scalar fields with `eq/ne/lt/le/gt/ge`. `length` supports collection
-items, string codepoints or UTF-8 bytes, bounds and an optional integer `expected`
-input field. `decimal_total` compares the sum of `amount` fields in `items` with
-`total`, using finite bounded Decimal arithmetic and an optional string tolerance.
-These declarations come from the task owner; the runtime does not infer every
-application precondition.
+| Kind | Checks that |
+| --- | --- |
+| `spans` | Each item's `text` equals the source between its `start` and `end` codepoint offsets. Use `text_field`, `start_field` and `end_field` to rename the fields. |
+| `unique` | A key is unique across a collection. |
+| `foreign_key` | Every key in one collection appears in another. |
+| `compare` | Two scalar fields compare as declared (`eq`, `ne`, `lt`, `le`, `gt`, `ge`). |
+| `length` | A collection, string (codepoints) or UTF-8 byte length is within bounds, or equals an `expected` input field. |
+| `decimal_total` | The `amount` fields of a collection sum to a `total`, within an optional tolerance, using exact decimal arithmetic. |
 
-At most 32 uniquely named checks, 32 KiB of declarations and 1,000 items per
-collection check are allowed.
-An optional `when` uses the existing bounded `Predicate` restricted to input
-references; a false guard does not require its optional fields. Missing/type-invalid
-guards fail. `seldon_runtime.input_checks.inspect_inputs(spec, inputs)` returns
-content-free `{check_id, reason, paths}` diagnostics. `check_inputs` raises
-`InputCheckError("invalid_function_inputs")` with those records in `.failures`.
-Schema failures use `$schema`; no input values appear in exception representations.
-`executor.validate_inputs` delegates to this same validator. Local artifacts retain
-their existing opaque execution-error boundary and make no provider call on invalid
-inputs. No arbitrary code, predicates over model outputs or silent correction is
-supported.
+A check can have a `when` condition on input fields, which skips it when false. Limits
+are 32 checks, 32 KiB of declarations and 1,000 items per collection.
+
+`inspect_inputs(spec, inputs)` returns `{check_id, reason, paths}` records without any
+input values. `check_inputs(spec, inputs)` raises `InputCheckError` with those records
+in `.failures`.
+
+## Reference workflows
+
+Without a declared workflow, the "original" behavior of a Function is its saved calls,
+run in order, returning the last result. If your application also does deterministic
+work around those calls, declare it as a `reference_program`: a plan that contains
+each saved call exactly once, unchanged, plus the operators and branches your
+application applies. Examples are assembling two results into one object or skipping
+a call conditionally.
+
+The compiler then compares alternatives with what your application actually returns.
+Fallback also runs the whole declared workflow. Reference programs can't add model
+calls, change prompts or use native models.
+
+## Compatibility
+
+Each manifest names the minimum runtime version that can read it. The compiler picks
+the lowest version that supports the features the plan uses. Each runtime release
+accepts an explicit list of reviewed versions. Unknown or future versions are
+rejected, because an older reader must never run a plan whose behavior it doesn't
+know.
+
+There is no range-based compatibility, because these are development releases
+without semantic-versioning promises. Each reader is reviewed to keep older artifacts'
+behavior byte-for-byte identical. Upgrading the runtime keeps older artifacts
+working.
+
+This release reads artifacts that require any of the versions below:
+
+| Plan uses | Minimum runtime |
+| --- | --- |
+| Chat model steps, deterministic operators, chunking, control flow | 0.1.1.dev1 |
+| Native GLiNER2 or System One steps | 0.1.1.dev3 |
+| A declared reference workflow; `apply_span_decisions`, `ground_span_quotes`, `reconcile_span_candidates`, `encode_json` | 0.1.1.dev4 |
+| Input checks | 0.1.1.dev5 |
+| `propagate_spans`; System One questions with instructions or option descriptions | 0.1.1.dev6 |
+
+The `seldon-compiler` package pins the runtime version it was built with.
+
+### Token counting
+
+Token budgets and token-based chunking use the `o200k_base` vocabulary. The vocabulary
+is bundled in the package and hash-checked, so counting never downloads anything or
+needs a writable cache. It is an assumed tokenizer for budgeting, not a claim about any
+model's real tokenizer. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
+[`provenance.json`](seldon_runtime/data/provenance.json) for its source and license.
+
+## Run a hosted Function locally
+
+This path needs a [Seldon](https://seldon-ai.com) workspace and a Function revision
+that Seldon has marked eligible for local execution. It downloads the active revision
+of a hosted Function and runs it in your process:
+
+```python
+import asyncio, os
+from seldon_runtime.runner import Runner
+
+
+async def main():
+    runner = await Runner.load(
+        "FUNCTION_UUID", os.environ["SELDON_API_KEY"], fallback="raise", telemetry=False
+    )
+    try:
+        result = await runner({"document": "Ada works at Acme"})
+        print(result["output"], result["fallback_used"], result["fallback_reason"])
+    finally:
+        await runner.aclose()
+
+
+asyncio.run(main())
+```
+
+Your API key authorizes downloads for that workspace only; it gives no management
+access.
+
+**What runs where.**
+- GLiNER2 extraction steps and deterministic operators run on your machine.
+- Other model steps are sent to the fallback route:
+  - `fallback="seldon"` (the default) sends them to Seldon's hosted gateway and is
+    billed as ordinary hosted usage;
+  - `{"endpoint": "...", "api_key": "..."}` sends them to your own OpenAI-compatible
+    endpoint;
+  - `fallback="raise"` never sends anything to a hosted model. Those steps then fail
+    with `provider_unavailable`.
+
+**Verification.** Before installing a revision, `Runner.load` replays the conformance
+set Seldon publishes for it. It installs the revision only if at least 95% of outputs
+match exactly. `await runner.verify()` re-measures and reports agreement, sample count
+and p50/p95 latency. Agreement on that set is not proof of correctness on all inputs.
+`allow_unverified=True` skips the check.
+
+**Refresh.**
+- Bundles are cached under `~/.cache/seldon` without the API key, and revalidated in
+  the background every 15 minutes.
+- If Seldon reports the Function deleted, disabled or unauthorized, the runner stops
+  serving it.
+- If Seldon can't be reached, the cached revision serves until the expiry Seldon set
+  for it, normally 24 hours after the last successful check. After that, the fallback
+  policy applies.
+
+**Status and reporting.**
+- `runner.status()` reads local state without network calls.
+- Unless `telemetry=False`, the runner reports counts, latency histograms and status
+  to Seldon. Reports never include inputs, outputs or hashes of them, and they are not
+  used for billing.
+
+**Errors** raise `LocalExecutionError` with a bounded `.reason`. Examples:
+`unauthorized`, `function_not_found`, `local_ineligible_*`, `conformance_failed` and
+`bundle_expired`.
+
+Always call `aclose()`, so background tasks stop and pending reports are flushed. The
+[Seldon Python SDK](https://github.com/Deep-Insight-Labs/seldon-python) wraps this path
+with `seldon function pull`, `verify` and `run` commands.
+
+### Local GLiNER2
+
+The `gliner` extra installs the GLiNER2 library so extraction steps run on your CPU.
+Install CPU PyTorch first; on Linux this avoids downloading CUDA packages.
+
+```sh
+# Linux
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install 'seldon-runtime[gliner]'
+# macOS
+python -m pip install torch
+python -m pip install 'seldon-runtime[gliner]'
+```
+
+With uv on Linux, persist the CPU index:
+`uv add torch --index pytorch=https://download.pytorch.org/whl/cpu`, then
+`uv add 'seldon-runtime[gliner]'`.
+
+The runtime pins `fastino/gliner2.5-multi-v1` to one Hugging Face revision and checks
+the hashes of its files. Weights download from Hugging Face on first use; on a
+restricted network, populate the Hugging Face cache in advance. Weights are not in the
+wheel, and they keep their own license. Local inference has been tested on macOS
+ARM64 and Linux ARM64 CPUs.
 
 ## Development
 
-### Standalone compiler artifacts (preview)
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests and pull requests, and
+[docs/releasing.md](docs/releasing.md) for the release process. The changes in each
+version are listed in [CHANGELOG.md](CHANGELOG.md).
 
-The separate compiler-artifact reader executes locally compiled user-owned plans.
-It does not use `Runner.load`, hosted Function IDs, a Seldon API key, refresh or
-telemetry. The public compiler CLI produces these artifacts. The existing
-hosted-bundle instructions above remain unchanged.
-
-An export directory contains one `manifest.json`, at most 2 MiB. Plan and spec are
-inline; no file paths, URLs, credentials or executable Python are supported. The
-generated [JSON schema](schemas/compiler-artifact-v1.json) defines the envelope.
-Schema generation uses a separately pinned development dependency because supported
-Pydantic versions emit different schema descriptions. Runtime compatibility remains
-`pydantic>=2.2`; all supported versions run the semantic reader tests. Regenerate in
-a development environment with `python -m pip install '.[schema]'` followed by
-`python -m scripts.export_artifact_schema`. CI checks the committed schema using
-that generator's `--check` mode, independently of the runtime compatibility matrix.
-
-The manifest freezes the compiler version and an explicit runtime version. New
-exports with input checks require runtime `0.1.1.dev5`; sources without checks can
-retain the reviewed dev4 minimum. Its reader accepts the reviewed set
-`0.1.1.dev1` through `0.1.1.dev6`; original manifests retain
-their pin and hashes. Native artifacts require dev3 or later; older runtime contracts
-remain chat/deterministic-only. dev0 and future versions are rejected until explicitly
-reviewed; there is no version-prefix or range-based compatibility inference.
-The manifest also freezes the optimizer contract (v1–v8), evaluation semantics,
-instruction envelope, conditional
-permission, plan/spec hashes, model requirements and a small evidence summary.
-`manifest_digest` is the canonical runtime `digest` of all raw manifest fields
-except `manifest_digest`. Plan/spec digests use their validated model `.digest`.
-Omitted/default fields therefore follow the existing runtime serialization contract.
-
-Supply endpoint configuration and credentials through your own transport, never
-through the artifact. For example, given an independently configured asynchronous
-`customer_provider(payload)` that returns decoded JSON output:
-
-```python
-from seldon_runtime.artifact import ModelRequirements, RuntimeBinding, load_artifact
-
-artifact = load_artifact("./selected-pipeline")
-configured_model = ModelRequirements(
-    protocol="openai-chat-completions",
-    capabilities=("chat", "structured_output"),
-    context_length=8192,
-    max_output_tokens=256,
-    revision="deployment-1",
-)
-bindings = {"custom": RuntimeBinding(configured_model, customer_provider)}
-result = await artifact.run({"text": "customer input"}, bindings=bindings, timeout=55)
-```
-
-The binding keys must exactly cover the models used by the plan and its explicit
-reference fallback. Configure capabilities and revision from your actual endpoint;
-copying them from an untrusted artifact does not qualify a model. Protocol/revision
-and output ceiling must match, capabilities must cover the requirements, and context
-must be at least the declared size. The reader applies the frozen output/context
-policy before invoking a provider; your transport still owns TLS, credential origin
-binding, response-size limits and protocol decoding. Known transport failures use
-`ProviderError`; untyped failures stop without automatic fallback or retry.
-
-The source dev4 handoff supports OpenAI-compatible chat, native `choice`/`extract`
-and deterministic operators, including versioned chunking/conditional graphs.
-Native bindings declare `protocol="system_one"` with `capabilities=("choice",)` or
-`protocol="fastino_gliner"` with `capabilities=("extract",)`, a nonempty `upstream_model`
-and `revision`, and explicit `native_modes`. Supported modes are `legacy`/`pairs`
-for System One and `legacy`/`spans`/`records` for GLiNER. System One also declares
-`native_answers` (`choice`, `boolean`, `noul`, `score`) and `native_max_levels` (2–10).
-`native_profile` carries only the host's reviewed wire-shape options under `host`;
-it cannot carry endpoints or credentials. These identities must match the caller's
-binding; unsupported operations and modes fail before provider dispatch.
-
-The runtime supplies `native_adapter.native_request(model, payload)` and
-`normalize_native(model, payload, raw)` for transports. The binding still returns
-normalized output and owns its HTTP or local-model execution; the artifact never
-downloads model weights or contacts an endpoint on its own. Context fitting uses
-the native wire body and the frozen output policy, including GLiNER encoder rules.
-Research `generated_kernel` steps remain explicitly rejected. A model
-revision is an operator-supplied identity, not proof of immutable upstream weights.
-Artifacts may contain sensitive prompts/spec text. Digest checks detect corruption,
-not malicious replacement of both the content and its digest; trust the producer
-separately. Linux/macOS filesystem APIs are used; Windows is not qualified.
-
-The standalone fixture in `tests/fixtures/compiler-artifact` is generated from the
-runtime test factory. Installed wheel/sdist probes
-exercise its nonconstant execution through the real interpreter with a deterministic
-provider callback. They do not qualify a live model, compiler selection quality or
-the complete compiler-to-runtime lifecycle.
-
-### Interpreter development
-
-The published `0.1.1.dev1` readers support `optimizer-correctness-v8`.
-New `chunk_text` steps may freeze `token_boundary: "utf8-v2"` with `unit: "tokens"`;
-this counts tokenizer tokens without splitting UTF-8 characters. Steps without
-the marker keep their historical chunk boundaries. The kernel still enforces its
-32-chunk cap, and hosted plans may set a lower fan-out cap.
-
-`context_measured_v3` treats native Fastino GLiNER extraction as an encoder input
-window. Its inherited LLM output allowance still bounds financial reservations,
-response sizing and admission tokens; it no longer consumes encoder input context.
-Other native protocols retain `context_measured_v2` context rules. These policies
-are frozen identities: existing bundles and requests keep their saved behavior.
-See [the changelog](CHANGELOG.md). Upgrade readers before creating these new
-contracts; an old runtime must not serve a new marked plan or policy.
-
-```sh
-python -m pip install -e '.[dev]'
-python -m ruff check .
-python -m ruff format --check .
-python -m pytest -q
-python -m build
-python -m twine check dist/*
-python scripts/verify_artifacts.py dist/*
-```
-
-Default tests replace model weights and HTTP at explicit runtime seams. They
-exercise execution, output normalization, authorization refusals, conformance,
-refresh, cache handling, fallback and reporting. Synthetic frozen plan/spec
-fixtures check serialization and digest stability. No private repository or
-server package is required. Run `pytest -m local_model` only after installing the
-GLiNER extra; it downloads or reuses the pinned model weights.
-
-`tests/installed_local_probe.py` verifies a real installed GLiNER runtime in a
-server-free environment. Base-wheel installation alone does not qualify native
-model dependencies or performance. Existing model probes cover macOS ARM64 and
-Linux ARM64 CPU; other hardware and Windows are not claimed as qualified.
-
-## Releases
-
-The publishing workflow is `.github/workflows/runtime-publish.yml` in
-`Deep-Insight-Labs/seldon-runtime`. Trusted publishers are configured for project
-`seldon-runtime` on TestPyPI with environment `testpypi` and PyPI with environment
-`pypi`. A `runtime-v<version>` tag must match `pyproject.toml` and `__version__`.
-The tagged commit must already be on `main`; the workflow refuses other tags.
-
-Publication is disabled unless `SELDON_RUNTIME_TESTPYPI_PUBLISH_ENABLED` and
-`SELDON_RUNTIME_PUBLISH_ENABLED` are enabled separately. The workflow checks the
-standalone project, builds wheel and sdist, publishes to TestPyPI, downloads and
-installs that exact wheel with normal dependencies from PyPI, then publishes the
-original checked artifacts to PyPI. A manual branch dispatch only builds artifacts.
-No stored registry token is required. Registry versions are immutable.
+Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Optional GLiNER2 code and
-downloaded weights retain their own upstream licenses. The release is scoped to
-this repository; it does not license the separately operated Seldon service.
-
-## Declared reference workflows
-
-An optional `FunctionSpec.reference_program` supplies the existing workflow as a
-bounded `Plan`. Use it when the reference performs deterministic processing or
-conditional execution around its saved LLM calls. Without it, reference execution
-remains the ordered saved calls and returns the last result. Omitted or null programs
-preserve existing source serialization and digests.
-
-Each saved call must appear exactly once statically, with its original call ID,
-model and request; branches may skip a call at execution time. The program may use
-the existing deterministic operators and forward-only branch/merge/return nodes,
-within the existing step limits. Generated kernels, native model steps, added paid
-calls, altered prompts/configuration and reference fallback are rejected. Input and
-intermediate JSON pointers are validated using the existing program/schema rules.
-
-For example, two saved calls can finish with an `object` step whose `inputs` are
-`["validate#", "augment#"]` and whose `config` is
-`{"fields": ["validation", "augmentation"]}`. This returns both results without
-another model request. A downstream deterministic operator can instead produce the
-final domain output. The final value must satisfy the Function's output schema.
-
-The compiler's direct substitutions preserve this exact graph and replace only
-LLM models. Explicit failure fallback executes the complete declared reference,
-including its original branching and output processing. Both selected and reference
-graphs must satisfy frozen conditional/chunking permissions before execution.
-Artifacts containing `reference_program` require runtime dev4; older readers fail
-closed rather than discard workflow behavior. Existing dev1/dev2 chat and dev3
-native artifacts remain readable with their original version pins and hashes.
-
-The v7 component registry additionally exposes bounded `apply_span_decisions`,
-`ground_span_quotes`, `reconcile_span_candidates`, and `encode_json` kernels.
-Span decisions operate on authoritative source coordinates. Quotation grounding
-retains every exact contextual occurrence and exposes failures for conditional
-repair; raw model responses cannot supply trusted provenance. Reconcile all
-stage claims together before resolving overlaps. Missing configured response
-collections default to empty; explicit nulls and invalid types fail.
-`encode_json` emits standard JSON spacing, supports explicit field order, and
-bounds depth, node count, collection sizes and UTF-8 output bytes. These kernels
-require the dev4 artifact reader and are hidden from historical compiler registries.
-
-## Native-model kernels (dev6)
-
-`propagate_spans` re-marks every other whole-token occurrence of accepted span
-values under the same label (`parts: true` also propagates capitalised name tokens).
-System One questions may carry `instructions` and option `descriptions`; Jev reads
-both. Plans using either feature require the dev6 artifact reader. Neither infers
-values: propagation only re-marks exact text already accepted under that label.
+Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Optional GLiNER2 code
+and downloaded weights keep their own licenses. This license covers this repository,
+not the separately operated Seldon service.
