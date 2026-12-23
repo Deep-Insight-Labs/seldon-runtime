@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- The DCO check exempts bot accounts such as Dependabot, which sign off with a
+  different email from their commit email.
 ## 0.1.1.dev7 — 2026-12-23
 Documentation and repository release; plan execution is unchanged.
 - The reader accepts `0.1.1.dev7` as a reviewed version alongside dev1–dev6, with the
