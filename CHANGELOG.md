@@ -1,5 +1,7 @@
 # Changelog
 ## Unreleased
+- Pull requests run a DCO check: every commit needs a `Signed-off-by` trailer
+  matching its author (`git commit -s`), as `CONTRIBUTING.md` asks.
 - `.gitignore` also excludes `.env` files, `*.pem` and `*.key` files and local
   `.seldon/` state, matching `seldon-compiler`. Package behavior is unchanged.
 - Rewrite the README for new users. Running a compiled plan, with no account, now
